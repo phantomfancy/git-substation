@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GitSubstation.Gui.BranchPicker" Width="530" Height="470" MinWidth="400" MinHeight="320"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+      <Button x:Name="Up" Content="上一级" Click="Back"/>
+      <TextBlock Grid.Column="1" x:Name="Current" Classes="label" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+    <ScrollViewer Grid.Row="1" Background="White" Padding="10">
+      <StackPanel x:Name="Entries" Spacing="4"/>
+    </ScrollViewer>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="Info" Classes="label" TextWrapping="Wrap" MaxLines="3"/>
+      <Button Grid.Column="1" Content="确定" Classes="primary" Click="Accept"/>
+    </Grid>
+  </Grid>
+</Window>

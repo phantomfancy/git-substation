@@ -1,0 +1,8 @@
+<Project>
+  <!-- SkiaSharp and HarfBuzzSharp package native debug symbols as runtime assets. -->
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GitSubstation.Gui.SettingsWindow" Title="工具配置" Width="640" SizeToContent="Height"
+        MinWidth="500" WindowStartupLocation="CenterOwner">
+  <Grid Margin="24" ColumnDefinitions="84,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="12">
+    <TextBlock Text="Git" Classes="label"/>
+    <TextBox Grid.Column="1" x:Name="Git" PlaceholderText="git"/>
+    <Button Grid.Column="2" Content="浏览…" Click="Browse" Tag="Git"/>
+    <TextBlock Grid.Row="1" Text="SVN" Classes="label"/>
+    <TextBox Grid.Row="1" Grid.Column="1" x:Name="Svn" PlaceholderText="svn"/>
+    <Button Grid.Row="1" Grid.Column="2" Content="浏览…" Click="Browse" Tag="Svn"/>
+    <TextBlock Grid.Row="2" Text="git-svn" Classes="label"/>
+    <TextBox Grid.Row="2" Grid.Column="1" x:Name="GitSvnPath" PlaceholderText="自动使用 git svn"/>
+    <Button Grid.Row="2" Grid.Column="2" Content="浏览…" Click="Browse" Tag="GitSvn"/>
+    <TextBlock Grid.Row="3" Text="脚本格式" Classes="label"/>
+    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="Format"/>
+    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" x:Name="Versions" TextWrapping="Wrap"/>
+    <Grid Grid.Row="5" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto">
+      <Button Content="检测工具" Click="Detect"/>
+      <Button Grid.Column="1" Classes="primary" Content="保存" Click="Save"/>
+    </Grid>
+  </Grid>
+</Window>

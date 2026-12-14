@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="('$(MSBuildProjectName)' == 'GitSubstation.Gui' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli') And '$(RuntimeIdentifier)' == ''">
+    <BaseOutputPath>$(MSBuildThisFileDirectory)bin/</BaseOutputPath>
+    <RuntimeIdentifiers>win-x64;win-arm64;win-x86;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+    <Platforms>AnyCPU;$(RuntimeIdentifiers)</Platforms>
+    <!-- Restore app hosts for platform switching without downloading full runtime packs. -->
+    <EnableRuntimePackDownload Condition="'$(SelfContained)' != 'true'">false</EnableRuntimePackDownload>
+    <RuntimeIdentifier Condition="'$(Platform)' != '' And '$(Platform)' != 'AnyCPU'">$(Platform)</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(MSBuildProjectName)' == 'GitSubstation.Gui'">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+</Project>

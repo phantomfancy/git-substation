@@ -1,0 +1,81 @@
+using System.Text;
+
+namespace GitSubstation.Core;
+
+public sealed class Setup(string directory, bool isNew, Tools tools)
+{
+    private readonly List<(bool GitSvn, string[] Args)> commands = [];
+
+    internal void Git(params string[] args) => commands.Add((false, args));
+    internal void FetchSvn(string remote) => commands.Add((true, ["fetch", remote]));
+
+    public void Execute(Action<string>? progress = null)
+    {
+        if (isNew && Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+            throw new IOException("新仓库目录非空，请选择空目录或打开已有仓库。");
+        foreach (var (gitSvn, args) in commands)
+        {
+            var command = tools.Command(gitSvn, args);
+            progress?.Invoke((gitSvn ? "git svn " : "git ") + args[0]);
+            command.Run(!gitSvn && args[0] == "init" ? null : directory);
+        }
+    }
+
+    public string Script(string format, Tools? paths = null)
+    {
+        string Quote(string value)
+        {
+            if (value.IndexOfAny(['\r', '\n', '\0']) >= 0)
+                throw new ArgumentException("脚本参数不能包含换行或空字符。");
+            return format switch
+            {
+                "ps1" => "'" + value.Replace("'", "''") + "'",
+                "sh" => "'" + value.Replace("'", "'\\''") + "'",
+                "bat" when !value.Contains('"') => "\"" + value.Replace("%", "%%") + "\"",
+                "bat" => throw new ArgumentException("BAT 参数不能包含双引号。"),
+                _ => throw new ArgumentException("脚本格式为 ps1、bat 或 sh。")
+            };
+        }
+        var path = Quote(directory);
+        var lines = new List<string>();
+        switch (format)
+        {
+            case "ps1":
+                lines.Add("$ErrorActionPreference = 'Stop'");
+                if (isNew) lines.Add($"if ((Test-Path -LiteralPath {path}) -and (Get-ChildItem -Force -LiteralPath {path})) {{ throw 'Directory is not empty' }}");
+                break;
+            case "bat":
+                lines.AddRange(["@echo off", "setlocal DisableDelayedExpansion", "chcp 65001 >nul"]);
+                if (isNew) lines.Add($"if exist {path} for /f \"delims=\" %%i in ('dir /a /b {path} 2^>nul') do exit /b 1");
+                break;
+            case "sh":
+                lines.AddRange(["#!/usr/bin/env bash", "set -eu"]);
+                if (isNew) lines.Add($"if [ -d {path} ] && [ -n \"$(ls -A -- {path})\" ]; then echo 'Directory is not empty' >&2; exit 1; fi");
+                break;
+        }
+        void ChangeDirectory() => lines.Add(format switch
+        {
+            "ps1" => $"Set-Location -LiteralPath {path}",
+            "bat" => $"cd /d {path} || exit /b 1",
+            _ => $"cd -- {path}"
+        });
+
+        if (!isNew) ChangeDirectory();
+        foreach (var (gitSvn, args) in commands)
+        {
+            var command = (paths ?? tools).Command(gitSvn, args);
+            var line = string.Join(" ", new[] { command.File }.Concat(command.Args).Select(Quote));
+            lines.Add(format switch
+            {
+                "ps1" => "& " + line + "\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
+                "bat" => line + " || exit /b 1",
+                _ => line
+            });
+            if (!gitSvn && args[0] == "init") ChangeDirectory();
+        }
+        return (string.Join("\n", lines) + "\n").ReplaceLineEndings(format == "sh" ? "\n" : "\r\n");
+    }
+
+    public static void Save(string path, string script, string format) =>
+        File.WriteAllText(path, script, new UTF8Encoding(format == "ps1"));
+}

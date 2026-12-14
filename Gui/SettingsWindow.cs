@@ -1,0 +1,57 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using GitSubstation.Core;
+using static GitSubstation.Gui.MainWindow;
+
+namespace GitSubstation.Gui;
+
+public partial class SettingsWindow : Window
+{
+    public SettingsWindow(Tools tools)
+    {
+        InitializeComponent();
+        Git.Text = tools.Git;
+        Svn.Text = tools.Svn;
+        GitSvnPath.Text = tools.GitSvn;
+        Format.ItemsSource = new[] { "ps1", "bat", "sh" };
+        Format.SelectedItem = tools.ScriptFormat;
+        Opened += (_, _) => Detect(this, new RoutedEventArgs());
+    }
+
+    private Tools Read() => new()
+    {
+        Git = Value(Git) == "" ? "git" : Value(Git),
+        Svn = Value(Svn) == "" ? "svn" : Value(Svn),
+        GitSvn = Value(GitSvnPath),
+        ScriptFormat = Format.SelectedItem as string ?? "ps1"
+    };
+
+    private async void Browse(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = false });
+        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+        var box = (sender as Button)?.Tag switch { "Git" => Git, "Svn" => Svn, _ => GitSvnPath };
+        var relative = Path.GetRelativePath(AppContext.BaseDirectory, path);
+        box.Text = Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar)
+            ? path : "." + Path.DirectorySeparatorChar + relative;
+    }
+
+    private async void Detect(object? sender, RoutedEventArgs e)
+    {
+        var tools = Read();
+        Versions.Text = "正在检测…";
+        Versions.Text = await Task.Run(tools.Versions);
+    }
+
+    private void Save(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var tools = Read();
+            tools.Save();
+            Close(tools);
+        }
+        catch (Exception ex) { Versions.Text = ex.Message; }
+    }
+}
