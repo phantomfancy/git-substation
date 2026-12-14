@@ -1,0 +1,4 @@
+Git = "git"
+Svn = "svn"
+GitSvn = ""
+# ScriptFormat = "ps1"  # ps1, sh, bat

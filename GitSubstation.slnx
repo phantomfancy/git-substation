@@ -10,12 +10,24 @@
     <Platform Name="osx-arm64" />
   </Configurations>
   <Project Path="Cli/GitSubstation.Cli.csproj">
-    <Platform Project="*" />
+    <Platform Solution="*|linux-arm64" Project="linux-arm64" />
+    <Platform Solution="*|linux-x64" Project="linux-x64" />
+    <Platform Solution="*|osx-arm64" Project="osx-arm64" />
+    <Platform Solution="*|osx-x64" Project="osx-x64" />
+    <Platform Solution="*|win-arm64" Project="win-arm64" />
+    <Platform Solution="*|win-x64" Project="win-x64" />
+    <Platform Solution="*|win-x86" Project="win-x86" />
+    <Platform Solution="Debug|Any CPU" Project="win-x64" />
   </Project>
-  <Project Path="Core/GitSubstation.Core.csproj">
-    <Platform Project="Any CPU" />
-  </Project>
+  <Project Path="Core/GitSubstation.Core.csproj" />
   <Project Path="Gui/GitSubstation.Gui.csproj">
-    <Platform Project="*" />
+    <Platform Solution="*|linux-arm64" Project="linux-arm64" />
+    <Platform Solution="*|linux-x64" Project="linux-x64" />
+    <Platform Solution="*|osx-arm64" Project="osx-arm64" />
+    <Platform Solution="*|osx-x64" Project="osx-x64" />
+    <Platform Solution="*|win-arm64" Project="win-arm64" />
+    <Platform Solution="*|win-x64" Project="win-x64" />
+    <Platform Solution="*|win-x86" Project="win-x86" />
+    <Platform Solution="Debug|Any CPU" Project="win-x64" />
   </Project>
 </Solution>

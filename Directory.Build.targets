@@ -1,0 +1,21 @@
+<Project>
+  <!-- SkiaSharp and HarfBuzzSharp package native debug symbols as runtime assets. -->
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' And '$(OutputType)' != 'Library'">
+    <PublishDir>$(MSBuildThisFileDirectory)bin/$(Configuration)/$(RuntimeIdentifier)/</PublishDir>
+    <RunCommand>$(PublishDir)$(AssemblyName)</RunCommand>
+    <RunCommand Condition="'$(OS)' == 'Windows_NT'">$(RunCommand).exe</RunCommand>
+  </PropertyGroup>
+
+  <Target Name="BuildPortable" AfterTargets="Build"
+          Condition="'$(PublishAot)' == 'true' And '$(OutputType)' != 'Library' And '$(DesignTimeBuild)' != 'true' And '$(_IsPublishing)' != 'true'"
+          DependsOnTargets="Publish">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)settings.toml" DestinationFolder="$(PublishDir)"
+          Condition="!Exists('$(PublishDir)settings.toml')" />
+  </Target>
+</Project>

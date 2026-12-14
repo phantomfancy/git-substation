@@ -1,12 +1,11 @@
-# Pass -Tool to exercise a published executable.
+# Pass -Tool to exercise a specific build.
 param([string]$Tool)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot
 if (!$Tool) {
     dotnet build "$root/Cli" --no-restore
-    $Tool = "$root/bin/Debug/net10.0/gssn"
-    if ($IsWindows) { $Tool += '.exe' }
+    $Tool = dotnet msbuild "$root/Cli" -getProperty:RunCommand
 }
 $Tool = (Resolve-Path -LiteralPath $Tool).Path
 $lab = Join-Path ([IO.Path]::GetTempPath()) "Orbit-$([guid]::NewGuid().ToString('N'))"

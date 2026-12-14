@@ -5,14 +5,23 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <PropertyGroup Condition="('$(MSBuildProjectName)' == 'GitSubstation.Gui' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli') And '$(RuntimeIdentifier)' == ''">
-    <BaseOutputPath>$(MSBuildThisFileDirectory)bin/</BaseOutputPath>
-    <RuntimeIdentifiers>win-x64;win-arm64;win-x86;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
-    <Platforms>AnyCPU;$(RuntimeIdentifiers)</Platforms>
-    <!-- Restore app hosts for platform switching without downloading full runtime packs. -->
-    <EnableRuntimePackDownload Condition="'$(SelfContained)' != 'true'">false</EnableRuntimePackDownload>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Gui' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli'">
+    <Platforms>AnyCPU;win-x64;win-arm64;win-x86;linux-x64;linux-arm64;osx-x64;osx-arm64</Platforms>
     <RuntimeIdentifier Condition="'$(Platform)' != '' And '$(Platform)' != 'AnyCPU'">$(Platform)</RuntimeIdentifier>
-    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(MSBuildProjectName)' == 'GitSubstation.Gui'">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
-    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <!-- NativeAOT can target another architecture on the same OS. -->
+    <PublishAot Condition="$(RuntimeIdentifier.Split('-')[0]) == $(NETCoreSdkRuntimeIdentifier.Split('-')[0])">true</PublishAot>
+    <BaseOutputPath Condition="'$(PublishAot)' != 'true'">$(MSBuildThisFileDirectory)bin/</BaseOutputPath>
+    <AppendRuntimeIdentifierToOutputPath Condition="'$(Platform)' == '$(RuntimeIdentifier)'">false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- Only the native output belongs in bin. -->
+    <BaseOutputPath>obj/managed/</BaseOutputPath>
+    <SelfContained>true</SelfContained>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <PublishReferencesSymbols>false</PublishReferencesSymbols>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 </Project>
