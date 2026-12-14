@@ -30,4 +30,5 @@
     <Platform Solution="*|win-x86" Project="win-x86" />
     <Platform Solution="Debug|Any CPU" Project="win-x64" />
   </Project>
+  <Project Path="tests/GitSubstation.Tests.csproj" />
 </Solution>

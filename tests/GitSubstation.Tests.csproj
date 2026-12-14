@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RuntimeIdentifier>$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cli/GitSubstation.Cli.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Gui/GitSubstation.Gui.csproj" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageReference Include="MSTest" Version="4.5.2" />
+    <None Update="Orbit.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="CliPath" Value="$(MSBuildProjectDirectory)/../bin/$(Configuration)/$(RuntimeIdentifier)/gssn$(_NativeExecutableExtension)" />
+  </ItemGroup>
+</Project>
