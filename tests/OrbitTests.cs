@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GitSubstation.Core;
@@ -27,14 +28,17 @@ public sealed class OrbitTests
     public void FollowCopiesWithoutNodeKind()
     {
         using var log = new StringReader("""
-            <log><logentry><paths>
-              <path action="A" kind="" copyfrom-path="/branch/Orbit">/branch/team/Orbit</path>
-              <path action="A" copyfrom-path="/branch/team/Orbit">/branch/Preview</path>
+            <log><logentry revision="8"><paths>
+              <path action="A" kind="">/branch/Orbit</path>
+            </paths></logentry><logentry revision="9"><paths>
+              <path action="A" kind="" copyfrom-path="/branch/Orbit" copyfrom-rev="8">/branch/team/Orbit</path>
+            </paths></logentry><logentry revision="10"><paths>
+              <path action="A" copyfrom-path="/branch/team/Orbit" copyfrom-rev="9">/branch/Preview</path>
               <path action="A" kind="" copyfrom-path="/branch/Other">/branch/OtherCopy</path>
               <path action="D" kind="">/branch/team</path>
             </paths></logentry></log>
             """);
-        CollectionAssert.AreEquivalent(new[] { ".", "../Preview" },
+        CollectionAssert.AreEquivalent(new[] { new SvnBranchInfo(".", 8), new SvnBranchInfo("../Preview", 10) },
             GitSvnConfigurator.ReadBranchHistory(log, "/branch", "Orbit").ToArray());
     }
 
@@ -57,7 +61,7 @@ public sealed class OrbitTests
             Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
             var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
             var branches = Entries(picker);
-            CollectionAssert.AreEqual(new[] { "Orbit/trunk", "Orbit/branches/edge", "Orbit/branches/pilot" },
+            CollectionAssert.AreEqual(new[] { "r1   Orbit/trunk", "r1   Orbit/branches/edge", "r1   Orbit/branches/pilot" },
                 branches.Select(b => b.Content).ToArray());
             foreach (var branch in branches)
             {
@@ -76,7 +80,10 @@ public sealed class OrbitTests
             Assert.AreEqual(("pilot", "Orbit/branches/pilot", "svn/pilot"), Mapping(lines[2]));
 
             Click(lines[1].FindControl<Button>("PickSvn")!);
-            Click(Entries(main.OwnedWindows.OfType<BranchPicker>().Single())[2]);
+            var single = Entries(main.OwnedWindows.OfType<BranchPicker>().Single());
+            Assert.AreEqual(FontWeight.Bold, single[1].FontWeight);
+            Assert.AreNotEqual(FontWeight.Bold, single[2].FontWeight);
+            Click(single[2]);
             WaitFor(() => Mapping(lines[1]) == ("edge", "Orbit/branches/pilot", "svn/edge"));
 
             Run("svn", "mkdir", "--parents", "-m", "Start project", $"{url}/branch/Orbit");
@@ -85,7 +92,11 @@ public sealed class OrbitTests
             main.FindControl<TextBox>("SvnUrl")!.Text = $"{url}/branch/Orbit";
             Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
             picker = main.OwnedWindows.OfType<BranchPicker>().Single();
-            var team = Entries(picker).Single(c => c.Content as string == "../team/Orbit");
+            var related = Entries(picker);
+            Assert.AreEqual("r2   Orbit", related[0].Content);
+            Assert.AreEqual(FontWeight.Bold, related[0].FontWeight);
+            var team = related.Single(c => c.Content as string == "r3   ../team/Orbit");
+            Assert.AreNotEqual(FontWeight.Bold, team.FontWeight);
             team.IsChecked = true;
             Click(team);
             Click(picker.FindControl<Button>("Confirm")!);

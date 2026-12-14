@@ -7,7 +7,10 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
     private readonly List<(bool GitSvn, string[] Args)> commands = [];
 
     internal void Git(params string[] args) => commands.Add((false, args));
-    internal void FetchSvn(string remote) => commands.Add((true, ["fetch", remote]));
+
+    // git-svn increments the lower bound when following a copy back to its parent.
+    internal void FetchSvn(string remote, long? first) =>
+        commands.Add((true, first is > 1 ? ["fetch", "-r", $"{first - 1}:HEAD", remote] : ["fetch", remote]));
 
     public void Execute(Action<string>? progress = null)
     {

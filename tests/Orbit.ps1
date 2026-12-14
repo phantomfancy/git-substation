@@ -131,14 +131,14 @@ svn delete "$group/old" -m 'Remove the retired branch'
 svn mkdir "$group/Other" -m 'Unrelated project'
 svn copy "$group/Other" "$group/OtherCopy" -m 'Unrelated copy'
 $related = @(& $Tool list-svn $project)
-Assert-Equal ($related -join ',') '.,../Preview,../team/Orbit'
-Assert-Equal ((& $Tool list-svn "$group/team/Orbit") -join ',') '.,../../Orbit,../../Preview'
-& $Tool new "$lab/related" --svn $project --branch main $related[0] '=' - --branch team $related[2] '=' -
+Assert-Equal ($related -join ',') '.,../team/Orbit,../Preview'
+Assert-Equal ((& $Tool list-svn "$group/team/Orbit" --show-revision) -join ',') "r11`t../../Orbit,r12`t.,r13`t../../Preview"
+& $Tool new "$lab/related" --svn $project --branch main $related[0] '=' - --branch team $related[1] '=' -
 Assert-Equal ((git -C "$lab/related" config --get-all svn-remote.svn.fetch) -join ',') 'Orbit:refs/remotes/svn/main,team/Orbit:refs/remotes/svn/team'
 Assert-Equal (git -C "$lab/related" show team:source.txt) 'trunk'
 & $Tool new "$lab/single" --svn $project --branch main '.' '=' -
 $original = git -C "$lab/single" config svn-remote.svn.url
-& $Tool edit "$lab/single" --branch team $related[2] '=' -
+& $Tool edit "$lab/single" --branch team $related[1] '=' -
 Assert-Equal (git -C "$lab/single" config svn-remote.svn.url) $original
 Assert-Equal (git -C "$lab/single" config svn-remote.svn-branches.fetch) 'team/Orbit:refs/remotes/svn/team'
 Assert-Equal (git -C "$lab/single" show team:source.txt) 'trunk'

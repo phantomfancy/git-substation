@@ -30,7 +30,8 @@ public sealed partial class GitSvnConfigurator
 
         var mappings = existing?.Mappings.ToList() ?? [];
         var uuids = new Dictionary<Remote, string>();
-        var fetch = new HashSet<string>();
+        var fetch = new List<SvnBranch>();
+        long? FetchStart(SvnBranch branch) => existing == null && !fromGit ? FirstRevision(branch.Url) : null;
         var create = new List<(string Local, string Start)>();
         foreach (var row in branches)
         {
@@ -65,10 +66,10 @@ public sealed partial class GitSvnConfigurator
                         $"SVN 分支或引用已关联其他映射 {svn.Tracking}"));
                 AddMapping(setup, svn, source, existing, uuids);
                 mappings.Add(svn);
-                fetch.Add(svn.Remote.Name);
+                fetch.Add(svn);
             }
             else if (svn != null && existing != null && !existing.Refs.Contains(svn.Ref))
-                fetch.Add(svn.Remote.Name);
+                fetch.Add(svn);
 
             if (old != null) continue;
             if (existing != null || local != primary)
@@ -78,13 +79,14 @@ public sealed partial class GitSvnConfigurator
             else
             {
                 // The first fetch populates the unborn branch. Import only its mapping.
-                setup.FetchSvn(svn!.Remote.Name);
+                setup.FetchSvn(svn!.Remote.Name, FetchStart(svn));
                 setup.Git("rev-parse", "--verify", svn.Ref);
-                fetch.Remove(svn.Remote.Name);
+                fetch.Remove(svn);
             }
         }
 
-        foreach (var name in fetch) setup.FetchSvn(name);
+        foreach (var group in fetch.GroupBy(s => s.Remote.Name))
+            setup.FetchSvn(group.Key, group.Min(FetchStart));
         foreach (var (local, start) in create) setup.Git("branch", "--no-track", local, start);
         foreach (var row in branches)
         {

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using GitSubstation.Core;
 
 namespace GitSubstation.Gui;
@@ -8,7 +9,7 @@ public partial class BranchPicker : Window
 {
     private readonly List<string> selected = [];
 
-    public BranchPicker(GitSvnConfigurator core, string url, bool svn, bool multiple)
+    public BranchPicker(GitSvnConfigurator core, string url, bool svn, bool multiple, string current)
     {
         InitializeComponent();
         Title = svn ? "选择 SVN 分支" : "选择 Git 分支";
@@ -20,17 +21,32 @@ public partial class BranchPicker : Window
         {
             try
             {
-                var branches = await Task.Run(() => svn ? core.ListSvnBranches(url) : core.ListGit(url));
-                foreach (var branch in branches) AddBranch(branch, multiple);
-                Info.Text = branches.Length == 0 ? "未找到分支" : $"共 {branches.Length} 个分支";
+                if (svn)
+                {
+                    var branches = await Task.Run(() => core.ListSvnBranches(url));
+                    foreach (var branch in branches)
+                    {
+                        var name = branch.Path == "." ? url.TrimEnd('/').Split('/').Last() : branch.Path;
+                        var label = branch.Revision is long rev ? $"r{rev}   {name}" : name;
+                        AddBranch(branch.Path, label, multiple, branch.Path == current);
+                    }
+                }
+                else
+                {
+                    foreach (var branch in await Task.Run(() => core.ListGit(url)))
+                        AddBranch(branch, branch, multiple, false);
+                }
+                var count = Entries.Children.Count;
+                Info.Text = count == 0 ? "未找到分支" : $"共 {count} 个分支";
             }
             catch (Exception ex) { Info.Text = ex.Message; }
         };
     }
 
-    private void AddBranch(string branch, bool multiple)
+    private void AddBranch(string branch, string label, bool multiple, bool current)
     {
-        var check = new CheckBox { Content = branch == "." ? Current.Text?.TrimEnd('/').Split('/').Last() : branch };
+        var check = new CheckBox { Content = label };
+        if (current) check.FontWeight = FontWeight.Bold;
         check.Click += (_, _) =>
         {
             if (!multiple) { Close(new[] { branch }); return; }

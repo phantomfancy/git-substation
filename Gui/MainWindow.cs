@@ -40,7 +40,12 @@ public partial class MainWindow : Window
 
     private void Report(string message)
     {
-        Status.Text = message;
+        // git-svn can print several warnings before the actual error.
+        var lines = message.Split('\n');
+        var error = lines.Skip(1).FirstOrDefault(line =>
+            line.StartsWith("Error from SVN,") || line.StartsWith("svn: E") ||
+            line.StartsWith("fatal:") || line.StartsWith("error:"));
+        Status.Text = error == null ? message : $"{lines[0]}\n{error}";
         ToolTip.SetTip(Status, message);
     }
 
@@ -144,7 +149,9 @@ public partial class MainWindow : Window
     {
         var url = svn ? Svn.Url : Git.Url;
         if (url == "") { Report(svn ? "请先填写 SVN 地址。" : "请先填写 Git 地址。"); return; }
-        var picker = new BranchPicker(new(tools), url, svn, line == null);
+        var active = line ?? Lines.FirstOrDefault(r => r.Primary.IsChecked == true);
+        var current = active == null ? "" : Value(active.SvnBranch);
+        var picker = new BranchPicker(new(tools), url, svn, line == null, current == "" ? "." : current);
         if (await picker.ShowDialog<string[]?>(this) is not { } selected) return;
         foreach (var item in selected)
         {

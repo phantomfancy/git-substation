@@ -5,6 +5,8 @@ using System.Xml.Linq;
 namespace GitSubstation.Core;
 
 public record Remote(string Name, string Url);
+public record SvnBranchInfo(string Path, long? Revision);
+
 public record GitBranch(Remote Remote, string Name)
 {
     public string Ref => $"refs/remotes/{Remote.Name}/{Name}";
@@ -50,7 +52,7 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         return new Command(tools.Svn, [..args, "--non-interactive", "--", url]);
     }
 
-    public string[] ListSvnBranches(string projectUrl)
+    public SvnBranchInfo[] ListSvnBranches(string projectUrl)
     {
         string[] Children(string url) =>
             XDocument.Parse(Svn(url, "list", "--xml", "--depth", "immediates").Run()).Descendants("entry")
@@ -63,29 +65,44 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         var root = projectUrl.TrimEnd('/');
         var entries = Children(root);
         var name = root.Split('/').Last();
-        if (IsContainer(name)) return entries;
         if (Regex.IsMatch(name, @"(?i)^tags?$")) return [];
 
-        var branches = new HashSet<string>();
-        foreach (var container in entries.Where(IsContainer))
-            foreach (var child in Children($"{root}/{container}"))
-                branches.Add($"{container}/{child}");
-
-        // Keep the standard layout fast. Other projects may use sibling copies or nested project roots.
-        if (branches.Count == 0)
-            FindSvnBranchesInHistory(root, branches);
-        branches.UnionWith(entries.Where(e => e.Equals("trunk", StringComparison.OrdinalIgnoreCase)));
+        var branches = new Dictionary<string, long?>();
+        if (IsContainer(name))
+        {
+            foreach (var entry in entries) branches.Add(entry, null);
+        }
+        else
+        {
+            foreach (var container in entries.Where(IsContainer))
+                foreach (var child in Children($"{root}/{container}"))
+                    branches.Add($"{container}/{child}", null);
+            if (branches.Count == 0) FindSvnBranchesInHistory(root, branches);
+            foreach (var entry in entries.Where(e => e.Equals("trunk", StringComparison.OrdinalIgnoreCase)))
+                branches.TryAdd(entry, null);
+        }
 
         // A directory copied within a branch is not another branch.
         bool InsideBranch(string path)
         {
             for (int slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
-                if (branches.Contains(path[..slash])) return true;
+                if (branches.ContainsKey(path[..slash])) return true;
             return false;
         }
-        return branches.Where(p => !InsideBranch(p))
-            .OrderByDescending(p => p.Split('/').Last().Equals("trunk", StringComparison.OrdinalIgnoreCase))
-            .ThenBy(p => p, StringComparer.Ordinal).ToArray();
+
+        var baseUri = new Uri(root + "/");
+        return branches.Where(b => !InsideBranch(b.Key))
+            .Select(b => new SvnBranchInfo(b.Key, b.Value ?? FirstRevision(new Uri(baseUri, b.Key).AbsoluteUri, "--stop-on-copy")))
+            .OrderBy(b => b.Revision ?? long.MaxValue)
+            .ThenByDescending(b => b.Path.Split('/').Last().Equals("trunk", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(b => b.Path, StringComparer.Ordinal).ToArray();
+    }
+
+    // Branch listings stop at the copy. Imports must include the source history.
+    private long? FirstRevision(string url, params string[] options)
+    {
+        var log = Svn(url, ["log", "--xml", "-q", ..options, "-r", "0:HEAD", "--limit", "1"]).Run();
+        return (long?)XDocument.Parse(log).Root?.Element("logentry")?.Attribute("revision");
     }
 
     private static (string Root, string Project) BranchScope(string path)
@@ -95,7 +112,7 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         return project == "" ? (path, "") : (path[..^(project.Length + 1)], project);
     }
 
-    private void FindSvnBranchesInHistory(string url, HashSet<string> branches)
+    private void FindSvnBranchesInHistory(string url, Dictionary<string, long?> branches)
     {
         var entry = XDocument.Parse(Svn(url, "info", "--xml").Run()).Root!.Element("entry")!;
         if ((string?)entry.Attribute("kind") != "dir") return;
@@ -104,13 +121,16 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         // A copy changes the destination, so the source's log alone cannot show its branches.
         var (scope, project) = BranchScope(path);
         if (project != "") url = BranchScope(url).Root;
-        Svn(url, "log", "--xml", "-q", "-v", "--stop-on-copy", "-r", "0:HEAD").Run(
-            readOutput: output => branches.UnionWith(ReadBranchHistory(output, scope, project)));
+        Svn(url, "log", "--xml", "-q", "-v", "--stop-on-copy", "-r", "0:HEAD").Run(readOutput: output =>
+        {
+            foreach (var branch in ReadBranchHistory(output, scope, project))
+                branches.Add(branch.Path, branch.Revision);
+        });
     }
 
-    internal static IEnumerable<string> ReadBranchHistory(TextReader output, string scope, string project)
+    internal static IEnumerable<SvnBranchInfo> ReadBranchHistory(TextReader output, string scope, string project)
     {
-        var origins = new Dictionary<string, string>();
+        var origins = new Dictionary<string, (string Origin, long? Revision)>();
 
         string? Relative(string absolute)
         {
@@ -122,8 +142,16 @@ public sealed partial class GitSvnConfigurator(Tools tools)
 
         // Read directory changes in revision order without loading the entire log into memory.
         using var log = XmlReader.Create(output);
-        while (log.ReadToFollowing("path"))
+        long? revision = null, firstRevision = null;
+        while (log.Read())
         {
+            if (log.NodeType != XmlNodeType.Element) continue;
+            if (log.Name == "logentry")
+            {
+                revision = long.TryParse(log.GetAttribute("revision"), out var number) ? number : null;
+                firstRevision ??= revision;
+            }
+            if (log.Name != "path") continue;
             // Older servers may omit kind. Only follow unknown nodes when tracing a known directory.
             var kind = log.GetAttribute("kind");
             if (kind == "file" || (kind != "dir" && project == "")) continue;
@@ -140,26 +168,31 @@ public sealed partial class GitSvnConfigurator(Tools tools)
             if (source != null)
             {
                 var from = Relative(source) ?? source;
-                origins.TryAdd(from, from);
-                origins[target] = origins[from];
+                origins.TryAdd(from, (from, null));
+                origins[target] = (origins[from].Origin, revision);
             }
-            else if (project == "" && Regex.IsMatch(target, @"(?i)(^|/)(trunk|branch(es)?/[^/]+)$"))
-                origins.TryAdd(target, target);
+            else if (target == project || (project == "" && Regex.IsMatch(target, @"(?i)(^|/)(trunk|branch(es)?/[^/]+)$")))
+                origins.TryAdd(target, (target, revision));
         }
 
         if (project == "")
         {
-            if (origins.Count == 0) yield return ".";
-            foreach (var branch in origins.Keys)
-                if (!branch.StartsWith('/')) yield return branch;
+            // A directly addressed project can have no layout or copy history.
+            if (origins.Count == 0) yield return new(".", firstRevision);
+            foreach (var (branch, info) in origins)
+                if (!branch.StartsWith('/')) yield return new(branch, info.Revision);
             yield break;
         }
-        yield return ".";
-        if (!origins.TryGetValue(project, out var family)) yield break;
+        if (!origins.TryGetValue(project, out var current))
+        {
+            yield return new(".", null);
+            yield break;
+        }
+        yield return new(".", current.Revision);
         var up = string.Concat(Enumerable.Repeat("../", project.Split('/').Length));
-        foreach (var (branch, origin) in origins)
-            if (origin == family && branch != project && !branch.StartsWith('/'))
-                yield return up + branch;
+        foreach (var (branch, info) in origins)
+            if (info.Origin == current.Origin && branch != project && !branch.StartsWith('/'))
+                yield return new(up + branch, info.Revision);
     }
 
     public string[] ListGit(string url) =>

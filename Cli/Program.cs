@@ -7,7 +7,7 @@ Environment.SetEnvironmentVariable("LC_ALL", "C.UTF-8");
 
 const string help = """
 gssn tools [--git-path FILE] [--svn-path FILE] [--git-svn-path FILE] [--format ps1|bat|sh]
-gssn list-svn PROJECT_URL
+gssn list-svn PROJECT_URL [--show-revision]
 gssn list-git URL
 gssn show DIR
 gssn new DIR [--from-git] [options] --branch LOCAL SVN_BRANCH SVN_REF GIT_BRANCH ...
@@ -21,7 +21,8 @@ gssn rebuild DIR --to NEW_DIR [--only LOCAL ...] --export FILE
 --export FILE                 Write a .ps1, .bat or .sh script without running it
 --portable                    Look up tools on PATH in the exported script
 
-list-svn returns relative branch paths from the project layout or SVN copy history.
+list-svn returns relative branch paths in order of creation.
+--show-revision prefixes each path with its creation revision and a tab.
 Pass sibling paths such as ../team/Project to --branch with the same --svn URL.
 Repeat --branch for multiple mappings. Use . for the SVN URL itself.
 Use = for svn/LOCAL as the SVN ref or LOCAL as the Git branch.
@@ -61,10 +62,20 @@ try
         return 0;
     }
     var target = Next();
-    if (action is "list-svn" or "list-git")
+    if (action == "list-svn")
     {
-        foreach (var name in action == "list-svn" ? core.ListSvnBranches(target) : core.ListGit(target))
-            Console.WriteLine(name);
+        var showRevision = args is [_, _, "--show-revision"];
+        if (args.Length != 2 && !showRevision) throw new ArgumentException(help);
+        foreach (var branch in core.ListSvnBranches(target))
+        {
+            var revision = branch.Revision is long rev ? $"r{rev}" : "-";
+            Console.WriteLine(showRevision ? $"{revision}\t{branch.Path}" : branch.Path);
+        }
+        return 0;
+    }
+    if (action == "list-git")
+    {
+        foreach (var name in core.ListGit(target)) Console.WriteLine(name);
         return 0;
     }
     if (action is not ("show" or "new" or "edit" or "rebuild")) throw new ArgumentException(help);
