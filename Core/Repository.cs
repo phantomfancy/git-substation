@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace GitSubstation.Core;
@@ -42,17 +43,124 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         ? Regex.Replace(url, "^file:///([A-Za-z]):/", m => $"file:///{m.Groups[1].Value.ToLowerInvariant()}/")
         : url;
 
-    private string Svn(string url, params string[] args)
+    private Command Svn(string url, params string[] args)
     {
         if (OperatingSystem.IsWindows())
             url = Regex.Replace(url, "^file:///([A-Za-z])/", "file:///$1:/");
-        return new Command(tools.Svn, [..args, "--non-interactive", "--", url]).Run();
+        return new Command(tools.Svn, [..args, "--non-interactive", "--", url]);
     }
 
-    public string[] ListSvn(string url) =>
-        XDocument.Parse(Svn(url, "list", "--xml")).Descendants("entry")
-            .Where(e => (string?)e.Attribute("kind") == "dir")
-            .Select(e => e.Element("name")!.Value).ToArray();
+    public string[] ListSvnBranches(string projectUrl)
+    {
+        string[] Children(string url) =>
+            XDocument.Parse(Svn(url, "list", "--xml", "--depth", "immediates").Run()).Descendants("entry")
+                .Where(e => (string?)e.Attribute("kind") == "dir")
+                .Select(e => e.Element("name")!.Value).ToArray();
+
+        static bool IsContainer(string name) => name.Equals("branches", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("branch", StringComparison.OrdinalIgnoreCase);
+
+        var root = projectUrl.TrimEnd('/');
+        var entries = Children(root);
+        var name = root.Split('/').Last();
+        if (IsContainer(name)) return entries;
+        if (Regex.IsMatch(name, @"(?i)^tags?$")) return [];
+
+        var branches = new HashSet<string>();
+        foreach (var container in entries.Where(IsContainer))
+            foreach (var child in Children($"{root}/{container}"))
+                branches.Add($"{container}/{child}");
+
+        // Keep the standard layout fast. Other projects may use sibling copies or nested project roots.
+        if (branches.Count == 0)
+            FindSvnBranchesInHistory(root, branches);
+        branches.UnionWith(entries.Where(e => e.Equals("trunk", StringComparison.OrdinalIgnoreCase)));
+
+        // A directory copied within a branch is not another branch.
+        bool InsideBranch(string path)
+        {
+            for (int slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+                if (branches.Contains(path[..slash])) return true;
+            return false;
+        }
+        return branches.Where(p => !InsideBranch(p))
+            .OrderByDescending(p => p.Split('/').Last().Equals("trunk", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(p => p, StringComparer.Ordinal).ToArray();
+    }
+
+    private static (string Root, string Project) BranchScope(string path)
+    {
+        var match = Regex.Match(path, @"(?i)/(?:branch(?:es)?/(?<project>.+)|(?<project>trunk))$");
+        var project = match.Groups["project"].Value;
+        return project == "" ? (path, "") : (path[..^(project.Length + 1)], project);
+    }
+
+    private void FindSvnBranchesInHistory(string url, HashSet<string> branches)
+    {
+        var entry = XDocument.Parse(Svn(url, "info", "--xml").Run()).Root!.Element("entry")!;
+        if ((string?)entry.Attribute("kind") != "dir") return;
+        var path = Uri.UnescapeDataString(entry.Element("relative-url")!.Value[1..]).TrimEnd('/');
+        if (Regex.IsMatch(path, @"(?i)(^|/)tags?(/|$)")) return;
+        // A copy changes the destination, so the source's log alone cannot show its branches.
+        var (scope, project) = BranchScope(path);
+        if (project != "") url = BranchScope(url).Root;
+        Svn(url, "log", "--xml", "-q", "-v", "--stop-on-copy", "-r", "0:HEAD").Run(
+            readOutput: output => branches.UnionWith(ReadBranchHistory(output, scope, project)));
+    }
+
+    internal static IEnumerable<string> ReadBranchHistory(TextReader output, string scope, string project)
+    {
+        var origins = new Dictionary<string, string>();
+
+        string? Relative(string absolute)
+        {
+            if (absolute == scope) return ".";
+            if (!absolute.StartsWith(scope + "/", StringComparison.Ordinal)) return null;
+            var relative = absolute[(scope.Length + 1)..];
+            return Regex.IsMatch(relative, @"(?i)(^|/)tags?(/|$)") ? null : relative;
+        }
+
+        // Read directory changes in revision order without loading the entire log into memory.
+        using var log = XmlReader.Create(output);
+        while (log.ReadToFollowing("path"))
+        {
+            // Older servers may omit kind. Only follow unknown nodes when tracing a known directory.
+            var kind = log.GetAttribute("kind");
+            if (kind == "file" || (kind != "dir" && project == "")) continue;
+            var action = log.GetAttribute("action");
+            if (action == "M") continue;
+            var source = log.GetAttribute("copyfrom-path");
+            if (Relative(log.ReadString()) is not { } target) continue;
+            if (action is "D" or "R")
+            {
+                var removed = origins.Keys.Where(k => k == target || k.StartsWith(target + "/", StringComparison.Ordinal));
+                foreach (var key in removed.ToArray()) origins.Remove(key);
+            }
+            if (action == "D") continue;
+            if (source != null)
+            {
+                var from = Relative(source) ?? source;
+                origins.TryAdd(from, from);
+                origins[target] = origins[from];
+            }
+            else if (project == "" && Regex.IsMatch(target, @"(?i)(^|/)(trunk|branch(es)?/[^/]+)$"))
+                origins.TryAdd(target, target);
+        }
+
+        if (project == "")
+        {
+            if (origins.Count == 0) yield return ".";
+            foreach (var branch in origins.Keys)
+                if (!branch.StartsWith('/')) yield return branch;
+            yield break;
+        }
+        yield return ".";
+        if (!origins.TryGetValue(project, out var family)) yield break;
+        var up = string.Concat(Enumerable.Repeat("../", project.Split('/').Length));
+        foreach (var (branch, origin) in origins)
+            if (origin == family && branch != project && !branch.StartsWith('/'))
+                yield return up + branch;
+    }
 
     public string[] ListGit(string url) =>
         Lines(new Command(tools.Git, ["ls-remote", "--heads", "--", url]).Run())

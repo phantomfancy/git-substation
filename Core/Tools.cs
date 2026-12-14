@@ -82,7 +82,7 @@ internal record Command(string Program, string[] Args)
 {
     public string File { get; } = Tools.ExecutablePath(Program);
 
-    public string Run(string? directory = null)
+    public string Run(string? directory = null, Action<TextReader>? readOutput = null)
     {
         var info = new ProcessStartInfo(File)
         {
@@ -92,8 +92,17 @@ internal record Command(string Program, string[] Args)
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
         foreach (var arg in Args) info.ArgumentList.Add(arg);
-        using var process = Process.Start(info)!;
+        using var process = new Process { StartInfo = info };
+        try { process.Start(); }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new InvalidOperationException(GitSvnConfigurator.Message(
+                $"Cannot start '{File}' in '{info.WorkingDirectory}' (OS error {ex.NativeErrorCode}).",
+                $"无法在“{info.WorkingDirectory}”中启动“{File}”（系统错误 {ex.NativeErrorCode}）。"), ex);
+        }
         var error = process.StandardError.ReadToEndAsync();
+        if (readOutput != null && process.StandardOutput.Peek() >= 0)
+            readOutput(process.StandardOutput);
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         var message = error.GetAwaiter().GetResult().Trim();

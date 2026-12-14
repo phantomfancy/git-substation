@@ -5,7 +5,7 @@
     <RadioButton x:Name="Primary" GroupName="primary" VerticalAlignment="Center"/>
     <TextBox Grid.Column="1" x:Name="Local" PlaceholderText="本地分支"/>
     <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="3">
-      <TextBox x:Name="Directory" PlaceholderText="相对目录" ToolTip.Tip="根目录填 .，清空解除 SVN 关联"/>
+      <TextBox x:Name="SvnBranch" PlaceholderText="SVN 分支" ToolTip.Tip="清空解除 SVN 关联"/>
       <Button Grid.Column="1" x:Name="PickSvn" Classes="small" Content="…"/>
     </Grid>
     <TextBox Grid.Column="3" x:Name="Tracking" PlaceholderText="svn/分支名"/>

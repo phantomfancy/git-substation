@@ -4,21 +4,28 @@ namespace GitSubstation.Core;
 
 public sealed partial class GitSvnConfigurator
 {
+    internal static string Message(string english, string chinese) =>
+        System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english;
+
     // On an existing repository only the supplied rows are edited.
     public Setup Configure(string directory, IEnumerable<Branch> rows, string primary,
         bool fromGit = false, Repository? existing = null)
     {
         var branches = rows.OrderByDescending(b => b.Local == primary).ToList();
         if (string.IsNullOrWhiteSpace(directory) || branches.Count == 0)
-            throw new ArgumentException("请选择仓库目录和分支。");
+            throw new ArgumentException(Message("Specify a repository path and at least one branch.",
+                "请选择仓库目录和分支。"));
         if (branches.DistinctBy(b => b.Local).Count() != branches.Count)
-            throw new ArgumentException("本地分支名重复。");
+            throw new ArgumentException(Message("Duplicate local branch name.",
+                "本地分支名重复。"));
         if (!branches.Any(b => b.Local == primary) && existing?.Current != primary &&
             existing?.Branches.Any(b => b.Local == primary) != true)
-            throw new ArgumentException("请选择默认分支。");
+            throw new ArgumentException(Message("Select a default branch.",
+                "请选择默认分支。"));
 
         var setup = new Setup(existing?.Directory ?? directory, existing == null, tools);
         if (existing == null) setup.Git("init", "-b", primary, "--", directory);
+        ResolveSiblingBranches(branches, existing);
         ConfigureRemotes(setup, branches, existing);
 
         var mappings = existing?.Mappings.ToList() ?? [];
@@ -33,12 +40,14 @@ public sealed partial class GitSvnConfigurator
             ValidateRef(local);
             if (git != null) ValidateRef(git.Name);
             if (old == null && svn == null && git == null)
-                throw new ArgumentException($"{local} 缺少分支来源。");
+                throw new ArgumentException(Message($"Specify a source branch for {local}.",
+                    $"{local} 缺少分支来源。"));
 
             if (old?.Svn is { } prior && prior != svn)
             {
                 if (existing!.Branches.Any(b => b.Local != local && b.Svn == prior))
-                    throw new ArgumentException($"{prior.Tracking} 还被其他本地分支使用。");
+                    throw new ArgumentException(Message($"Another local branch still uses {prior.Tracking}.",
+                        $"{prior.Tracking} 还被其他本地分支使用。"));
                 setup.Git("config", "--fixed-value", "--unset-all", $"svn-remote.{prior.Remote.Name}.fetch", prior.Fetch);
                 mappings.Remove(prior);
             }
@@ -47,11 +56,13 @@ public sealed partial class GitSvnConfigurator
             var source = useGit ? git!.Ref : old != null ? $"refs/heads/{local}" : null;
             var previous = old?.Svn?.Url ?? existing?.Candidates.GetValueOrDefault(local);
             if (old != null && svn != null && previous != svn.Url)
-                throw new ArgumentException($"{local} 的历史与目标 SVN 目录不匹配，请从 SVN 新建分支。");
+                throw new ArgumentException(Message($"The history of {local} does not match the SVN branch. Create a new local branch from SVN.",
+                    $"{local} 的历史与目标 SVN 分支不匹配，请从 SVN 新建分支。"));
             if (svn != null && !mappings.Contains(svn))
             {
                 if (mappings.Any(m => m.Tracking == svn.Tracking || m.Url == svn.Url))
-                    throw new ArgumentException($"SVN 目录或引用已关联其他映射 {svn.Tracking}");
+                    throw new ArgumentException(Message($"The SVN branch or tracking ref is already mapped: {svn.Tracking}.",
+                        $"SVN 分支或引用已关联其他映射 {svn.Tracking}"));
                 AddMapping(setup, svn, source, existing, uuids);
                 mappings.Add(svn);
                 fetch.Add(svn.Remote.Name);
@@ -87,6 +98,31 @@ public sealed partial class GitSvnConfigurator
         return setup;
     }
 
+    // git-svn fetch paths must be below their remote URL. Keep existing remotes intact.
+    private static void ResolveSiblingBranches(List<Branch> rows, Repository? existing)
+    {
+        var remotes = rows.Where(b => b.Svn?.Path.StartsWith("../", StringComparison.Ordinal) == true)
+            .Select(b => b.Svn!.Remote).Distinct().ToArray();
+        foreach (var remote in remotes)
+        {
+            var (root, project) = BranchScope(remote.Url.TrimEnd('/'));
+            if (project == "") continue;
+            var up = string.Concat(Enumerable.Repeat("../", project.Split('/').Length));
+            var keep = existing?.SvnRemotes.Contains(remote) == true;
+            var parent = existing?.SvnRemotes.Find(r => r.Url == root)
+                ?? new Remote(keep ? remote.Name + "-branches" : remote.Name, root);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                if (row.Svn is not { } svn || svn.Remote != remote) continue;
+                var sibling = svn.Path.StartsWith(up, StringComparison.Ordinal);
+                if (!sibling && keep) continue;
+                var path = sibling ? svn.Path[up.Length..] : (project + "/" + svn.Path).TrimEnd('/');
+                rows[i] = row with { Svn = new(parent, path, svn.Tracking) };
+            }
+        }
+    }
+
     private static void ConfigureRemotes(Setup setup, List<Branch> rows, Repository? existing)
     {
         var git = rows.Select(b => b.Git?.Remote).OfType<Remote>().Distinct().ToList();
@@ -94,9 +130,11 @@ public sealed partial class GitSvnConfigurator
         foreach (var remote in git.Concat(svn))
         {
             if (!Regex.IsMatch(remote.Name, @"^[\w][\w.-]*$") || string.IsNullOrWhiteSpace(remote.Url))
-                throw new ArgumentException($"请填写有效的远端名和地址 {remote.Name}");
+                throw new ArgumentException(Message($"Specify a valid remote name and URL for '{remote.Name}'.",
+                    $"请填写有效的远端名和地址 {remote.Name}"));
             if (Regex.IsMatch(remote.Url, @"^https?://[^/]*@", RegexOptions.IgnoreCase))
-                throw new ArgumentException("请移除 URL 中的登录信息，使用本机凭据管理器。");
+                throw new ArgumentException(Message("Remove credentials from the URL and use a credential manager.",
+                    "请移除 URL 中的登录信息，使用本机凭据管理器。"));
         }
         foreach (var remote in git)
         {
@@ -111,13 +149,15 @@ public sealed partial class GitSvnConfigurator
             var old = existing?.SvnRemotes.Find(r => r.Name == remote.Name);
             if (old == null) setup.Git("config", $"svn-remote.{remote.Name}.url", remote.Url);
             else if (old != remote)
-                throw new ArgumentException($"SVN 远端 {remote.Name} 已有其他地址，请使用新的远端名。");
+                throw new ArgumentException(Message($"SVN remote {remote.Name} already has a different URL. Use another name.",
+                    $"SVN 远端 {remote.Name} 已有其他地址，请使用新的远端名。"));
         }
         foreach (var row in rows)
         {
             if (row.Svn == null || existing?.Mappings.Contains(row.Svn) == true) continue;
             if (git.Concat(existing?.GitRemotes ?? []).Any(r => row.Svn.Tracking.StartsWith(r.Name + "/")))
-                throw new ArgumentException($"SVN 引用 {row.Svn.Tracking} 与 Git 远端重名。");
+                throw new ArgumentException(Message($"SVN ref {row.Svn.Tracking} conflicts with a Git remote.",
+                    $"SVN 引用 {row.Svn.Tracking} 与 Git 远端重名。"));
         }
     }
 
@@ -126,18 +166,20 @@ public sealed partial class GitSvnConfigurator
     {
         ValidateRef(svn.Tracking);
         if (svn.Path.Contains(':') || svn.Path.StartsWith('/') || svn.Path.Split('/').Contains(".."))
-            throw new ArgumentException("SVN 目录请填写相对路径。");
+            throw new ArgumentException(Message("Use a relative SVN branch path.",
+                "SVN 分支请填写相对路径。"));
         if (existing?.Refs.Contains(svn.Ref) == true)
         {
             // Unlinking keeps the ref and its revision map, so it can be reused.
             if (HistoryUrl(existing.Directory, svn.Ref) != svn.Url)
-                throw new ArgumentException($"{svn.Tracking} 引用已存在，请选择新名称。");
+                throw new ArgumentException(Message($"Ref {svn.Tracking} already exists. Choose another name.",
+                    $"{svn.Tracking} 引用已存在，请选择新名称。"));
         }
         else if (source != null)
         {
             // Anchor the tracking ref at the SVN commit, leaving later Git commits on the local branch.
             if (!uuids.TryGetValue(svn.Remote, out var uuid))
-                uuids[svn.Remote] = uuid = Svn(svn.Remote.Url, "info", "--show-item", "repos-uuid");
+                uuids[svn.Remote] = uuid = Svn(svn.Remote.Url, "info", "--show-item", "repos-uuid").Run();
             var url = Regex.Replace(svn.Url, @"[\\.^$|?*+(){}\[\]]", @"\$0");
             setup.Git("update-ref", svn.Ref, source + "^{/git-svn-id: " + url + "@[0-9]+ " + uuid + "}");
         }
@@ -146,7 +188,8 @@ public sealed partial class GitSvnConfigurator
 
     private void ValidateRef(string name)
     {
-        if (name.StartsWith('-') || name == "HEAD") throw new ArgumentException($"无效名称 {name}");
+        if (name.StartsWith('-') || name == "HEAD") throw new ArgumentException(Message($"Invalid name: {name}.",
+                $"无效名称 {name}"));
         new Command(tools.Git, ["check-ref-format", "refs/heads/" + name]).Run();
     }
 }

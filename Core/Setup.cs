@@ -12,7 +12,8 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
     public void Execute(Action<string>? progress = null)
     {
         if (isNew && Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
-            throw new IOException("新仓库目录非空，请选择空目录或打开已有仓库。");
+            throw new IOException(GitSvnConfigurator.Message("The target directory is not empty. Choose an empty directory or open the existing repository.",
+                "新仓库目录非空，请选择空目录或打开已有仓库。"));
         foreach (var (gitSvn, args) in commands)
         {
             var command = tools.Command(gitSvn, args);
@@ -26,14 +27,17 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
         string Quote(string value)
         {
             if (value.IndexOfAny(['\r', '\n', '\0']) >= 0)
-                throw new ArgumentException("脚本参数不能包含换行或空字符。");
+                throw new ArgumentException(GitSvnConfigurator.Message("Script arguments cannot contain newlines or null characters.",
+                    "脚本参数不能包含换行或空字符。"));
             return format switch
             {
                 "ps1" => "'" + value.Replace("'", "''") + "'",
                 "sh" => "'" + value.Replace("'", "'\\''") + "'",
                 "bat" when !value.Contains('"') => "\"" + value.Replace("%", "%%") + "\"",
-                "bat" => throw new ArgumentException("BAT 参数不能包含双引号。"),
-                _ => throw new ArgumentException("脚本格式为 ps1、bat 或 sh。")
+                "bat" => throw new ArgumentException(GitSvnConfigurator.Message("BAT arguments cannot contain double quotes.",
+                    "BAT 参数不能包含双引号。")),
+                _ => throw new ArgumentException(GitSvnConfigurator.Message("Choose a script format: ps1, bat or sh.",
+                    "脚本格式为 ps1、bat 或 sh。"))
             };
         }
         var path = Quote(directory);

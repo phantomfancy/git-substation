@@ -1,21 +1,31 @@
+using System.Globalization;
 using GitSubstation.Core;
+
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+Environment.SetEnvironmentVariable("LANGUAGE", "en");
+Environment.SetEnvironmentVariable("LC_ALL", "C.UTF-8");
 
 const string help = """
 gssn tools [--git-path FILE] [--svn-path FILE] [--git-svn-path FILE] [--format ps1|bat|sh]
-gssn list-svn URL
+gssn list-svn PROJECT_URL
 gssn list-git URL
 gssn show DIR
-gssn new DIR [--from-git] [选项] --branch LOCAL SVN目录 SVN引用 Git分支 ...
-gssn edit DIR [选项] --branch LOCAL SVN目录 SVN引用 Git分支 ...
+gssn new DIR [--from-git] [options] --branch LOCAL SVN_BRANCH SVN_REF GIT_BRANCH ...
+gssn edit DIR [options] --branch LOCAL SVN_BRANCH SVN_REF GIT_BRANCH ...
 gssn edit DIR --svn URL --from-history
-gssn rebuild DIR --to 新目录 [--only LOCAL ...] --export FILE
+gssn rebuild DIR --to NEW_DIR [--only LOCAL ...] --export FILE
 
---svn URL  --svn-name svn      SVN 远端
---git URL  --git-name origin   Git 远端
---default LOCAL                默认分支，默认使用首行或当前分支
---export FILE                  只导出 .ps1、.bat 或 .sh，--portable 使用 PATH
---branch 可重复。SVN 目录 . 表示根，引用填 = 自动生成 svn/LOCAL。
-Git 分支填 = 沿用本地名称。用 - 表示不关联，edit 中用 - 解除关联。
+--svn URL  --svn-name NAME    SVN remote (default name: svn)
+--git URL  --git-name NAME    Git remote (default name: origin)
+--default LOCAL               Default branch (first row or current branch)
+--export FILE                 Write a .ps1, .bat or .sh script without running it
+--portable                    Look up tools on PATH in the exported script
+
+list-svn returns relative branch paths from the project layout or SVN copy history.
+Pass sibling paths such as ../team/Project to --branch with the same --svn URL.
+Repeat --branch for multiple mappings. Use . for the SVN URL itself.
+Use = for svn/LOCAL as the SVN ref or LOCAL as the Git branch.
+Use - for an unlinked branch. In edit, - removes the corresponding link.
 """;
 
 try
@@ -29,7 +39,7 @@ try
     var core = new GitSvnConfigurator(tools);
     var action = args[0];
     int i = 1;
-    string Next() => i < args.Length ? args[i++] : throw new ArgumentException("缺少参数，请查看 --help。");
+    string Next() => i < args.Length ? args[i++] : throw new ArgumentException("Missing argument. See --help.");
     if (action == "tools")
     {
         while (i < args.Length)
@@ -53,7 +63,7 @@ try
     var target = Next();
     if (action is "list-svn" or "list-git")
     {
-        foreach (var name in action == "list-svn" ? core.ListSvn(target) : core.ListGit(target))
+        foreach (var name in action == "list-svn" ? core.ListSvnBranches(target) : core.ListGit(target))
             Console.WriteLine(name);
         return 0;
     }
@@ -61,7 +71,7 @@ try
     var repo = action == "new" ? null : core.Open(target);
     if (action == "show")
     {
-        Console.WriteLine("Local\tSVN\tSVN 引用\tGit\t候选 SVN 地址");
+        Console.WriteLine("Local\tSVN\tSVN ref\tGit\tSVN candidate URL");
         foreach (var b in repo!.Branches)
         {
             var upstream = b.Git == null ? "-" : $"{b.Git.Remote.Name}/{b.Git.Name}";
@@ -94,7 +104,7 @@ try
             case "--portable": portable = true; break;
             case "--to": to = Next(); break;
             case "--only": selected.Add(Next()); break;
-            default: throw new ArgumentException($"未知选项 {args[i - 1]}");
+            default: throw new ArgumentException($"Unknown option: {args[i - 1]}");
         }
     }
 
@@ -106,10 +116,10 @@ try
     var rows = new List<Branch>();
     if (action == "rebuild")
     {
-        if (to == null || export == null) throw new ArgumentException("重建需指定 --to 和 --export。");
+        if (to == null || export == null) throw new ArgumentException("rebuild requires --to and --export.");
         target = to;
         rows.AddRange(repo!.Branches.Where(b => selected.Count == 0 || selected.Contains(b.Local)));
-        if (selected.Except(rows.Select(b => b.Local)).Any()) throw new ArgumentException("所选分支不存在。");
+        if (selected.Except(rows.Select(b => b.Local)).Any()) throw new ArgumentException("A selected branch does not exist.");
         fromGit = true;
     }
     else
@@ -118,9 +128,9 @@ try
         var git = Remote(repo?.GitRemotes, gitName, gitUrl, "origin");
         if (history)
         {
-            if (repo == null || input.Count > 0) throw new ArgumentException("请单独使用 edit DIR --svn URL --from-history。");
+            if (repo == null || input.Count > 0) throw new ArgumentException("Use edit DIR --svn URL --from-history without --branch.");
             rows.AddRange(repo.FromHistory(svn));
-            if (rows.Count == 0) throw new ArgumentException("未找到匹配此地址的 SVN 历史。");
+            if (rows.Count == 0) throw new ArgumentException("No SVN history matches this URL.");
         }
         foreach (var (local, path, tracking, upstream) in input)
         {
@@ -142,7 +152,7 @@ try
     else
     {
         setup.Execute(Console.WriteLine);
-        Console.WriteLine("配置完成。");
+        Console.WriteLine("Configuration complete.");
     }
     return 0;
 }

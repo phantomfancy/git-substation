@@ -6,71 +6,41 @@ namespace GitSubstation.Gui;
 
 public partial class BranchPicker : Window
 {
-    private readonly HashSet<string> selected = [];
-    private readonly GitSvnConfigurator core;
-    private readonly string url;
-    private readonly bool svn;
-    private readonly bool multiple;
-    private string path = "";
+    private readonly List<string> selected = [];
 
     public BranchPicker(GitSvnConfigurator core, string url, bool svn, bool multiple)
     {
         InitializeComponent();
-        this.core = core;
-        this.url = url;
-        this.svn = svn;
-        this.multiple = multiple;
-        Title = svn ? "选择 SVN 目录" : "选择 Git 分支";
-        Up.IsVisible = svn;
-        Opened += async (_, _) => await Load("");
+        Title = svn ? "选择 SVN 分支" : "选择 Git 分支";
+        Current.Text = url;
+        Confirm.IsVisible = multiple;
+        Confirm.IsEnabled = false;
+        Info.Text = "正在查询分支…";
+        Opened += async (_, _) =>
+        {
+            try
+            {
+                var branches = await Task.Run(() => svn ? core.ListSvnBranches(url) : core.ListGit(url));
+                foreach (var branch in branches) AddBranch(branch, multiple);
+                Info.Text = branches.Length == 0 ? "未找到分支" : $"共 {branches.Length} 个分支";
+            }
+            catch (Exception ex) { Info.Text = ex.Message; }
+        };
     }
 
-    private async Task Load(string folder)
+    private void AddBranch(string branch, bool multiple)
     {
-        IsEnabled = false;
-        Info.Text = "正在读取…";
-        try
-        {
-            var names = await Task.Run(() => svn ? core.ListSvn(url + (folder == "" ? "" : "/" + folder)) : core.ListGit(url));
-            path = folder;
-            Current.Text = folder == "" ? url : folder;
-            Up.IsEnabled = folder != "";
-            Entries.Children.Clear();
-            if (svn && folder == "") AddItem(".", "根目录", false);
-            foreach (var name in names) AddItem(folder == "" ? name : folder + "/" + name, name, svn);
-            Info.Text = $"已选 {selected.Count} 项";
-        }
-        catch (Exception ex) { Info.Text = ex.Message; }
-        finally { IsEnabled = true; }
-    }
-
-    private void AddItem(string key, string name, bool browse)
-    {
-        var row = new DockPanel();
-        if (browse)
-        {
-            var open = new Button { Content = "进入 ›", Classes = { "small" } };
-            open.Click += async (_, _) => await Load(key);
-            DockPanel.SetDock(open, Dock.Right);
-            row.Children.Add(open);
-        }
-        var check = new CheckBox { Content = name, IsChecked = selected.Contains(key) };
+        var check = new CheckBox { Content = branch == "." ? Current.Text?.TrimEnd('/').Split('/').Last() : branch };
         check.Click += (_, _) =>
         {
-            if (check.IsChecked == true)
-            {
-                if (!multiple) { Close(new[] { key }); return; }
-                selected.Add(key);
-            }
-            else selected.Remove(key);
-            Info.Text = $"已选 {selected.Count} 项";
+            if (!multiple) { Close(new[] { branch }); return; }
+            if (check.IsChecked == true) selected.Add(branch);
+            else selected.Remove(branch);
+            Confirm.IsEnabled = selected.Count > 0;
+            Info.Text = $"已选 {selected.Count} 个分支";
         };
-        row.Children.Add(check);
-        Entries.Children.Add(row);
+        Entries.Children.Add(check);
     }
-
-    private async void Back(object? sender, RoutedEventArgs e) =>
-        await Load(path.Contains('/') ? path[..path.LastIndexOf('/')] : "");
 
     private void Accept(object? sender, RoutedEventArgs e) => Close(selected.ToArray());
 }

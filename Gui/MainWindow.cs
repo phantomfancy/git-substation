@@ -14,7 +14,7 @@ public partial class BranchLine : UserControl
         Original = branch;
         Local.Text = branch.Local;
         Local.IsReadOnly = true;
-        Directory.Text = branch.Svn?.Path == "" ? "." : branch.Svn?.Path;
+        SvnBranch.Text = branch.Svn?.Path == "" ? "." : branch.Svn?.Path;
         Tracking.Text = branch.Svn?.Tracking;
         Upstream.Text = branch.Git?.Name;
         Remove.IsVisible = false;
@@ -93,8 +93,8 @@ public partial class MainWindow : Window
             line.Primary.IsChecked = branch.Local == repo.Current;
             if (repo.Candidates.TryGetValue(branch.Local, out var url))
             {
-                line.Directory.PlaceholderText = "历史 · " + url;
-                ToolTip.SetTip(line.Directory, url);
+                line.SvnBranch.PlaceholderText = "历史 · " + url;
+                ToolTip.SetTip(line.SvnBranch, url);
             }
         }
         if (repo.Branches.Count == 0) AddLine();
@@ -107,12 +107,12 @@ public partial class MainWindow : Window
         foreach (var branch in repository!.FromHistory(Svn))
         {
             var line = Lines.First(r => r.Original?.Local == branch.Local);
-            if (Value(line.Directory) != "") continue;
-            line.Directory.Text = branch.Svn!.Path == "" ? "." : branch.Svn.Path;
+            if (Value(line.SvnBranch) != "") continue;
+            line.SvnBranch.Text = branch.Svn!.Path == "" ? "." : branch.Svn.Path;
             line.Tracking.Text = branch.Svn.Tracking;
             count++;
         }
-        Report(count == 0 ? "请检查 SVN 地址，未找到可填入的目录。" : $"已填入 {count} 条 SVN 映射。");
+        Report(count == 0 ? "请检查 SVN 地址，未找到可填入的分支。" : $"已填入 {count} 条 SVN 映射。");
     }
 
     private void Add(object? sender, RoutedEventArgs e) => AddLine().Local.Focus();
@@ -148,10 +148,12 @@ public partial class MainWindow : Window
         if (await picker.ShowDialog<string[]?>(this) is not { } selected) return;
         foreach (var item in selected)
         {
-            var name = svn ? item.Split('/').Last() : item;
-            if (svn && (name == "." || name == "trunk")) name = "main";
+            var name = svn ? (item == "." ? url : item).Split('/').Last() : item;
+            if (svn && item.StartsWith("../", StringComparison.Ordinal) && url.EndsWith("/" + name, StringComparison.Ordinal))
+                name = item.Split('/').First(part => part != "..");
+            if (svn && name.Equals("trunk", StringComparison.OrdinalIgnoreCase)) name = "main";
             var row = line ?? Lines.FirstOrDefault(r => Value(r.Local) == name &&
-                (!svn || Value(r.Directory) == "" || Value(r.Directory) == item));
+                (!svn || Value(r.SvnBranch) == "" || Value(r.SvnBranch) == item));
             if (row == null)
             {
                 var suffix = 2;
@@ -162,7 +164,7 @@ public partial class MainWindow : Window
             if (Value(row.Local) == "") row.Local.Text = name;
             if (svn)
             {
-                row.Directory.Text = item;
+                row.SvnBranch.Text = item;
                 if (Value(row.Tracking) == "") row.Tracking.Text = "svn/" + Value(row.Local);
             }
             else row.Upstream.Text = item;
@@ -172,7 +174,7 @@ public partial class MainWindow : Window
     private Branch Read(BranchLine line)
     {
         var local = Value(line.Local);
-        var path = Value(line.Directory);
+        var path = Value(line.SvnBranch);
         var tracking = Value(line.Tracking);
         var upstream = Value(line.Upstream);
         var prior = line.Original;
