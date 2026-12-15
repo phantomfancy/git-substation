@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="GitSubstation.Gui.SettingsWindow" Title="工具配置" Width="640" SizeToContent="Height"
+        x:Class="GitSubstation.Avalonia.SettingsWindow" Title="工具配置" Width="640" SizeToContent="Height"
         MinWidth="500" WindowStartupLocation="CenterOwner">
   <Grid Margin="24" ColumnDefinitions="84,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="12">
     <TextBlock Text="Git" Classes="label"/>

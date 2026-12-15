@@ -5,8 +5,8 @@
     <RuntimeIdentifier>$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Cli/GitSubstation.Cli.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../Gui/GitSubstation.Gui.csproj" />
+    <ProjectReference Include="../GitSubstation.Cli/GitSubstation.Cli.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../GitSubstation.Avalonia/GitSubstation.Avalonia.csproj" />
     <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />

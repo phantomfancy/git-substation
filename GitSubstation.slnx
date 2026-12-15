@@ -9,7 +9,7 @@
     <Platform Name="osx-x64" />
     <Platform Name="osx-arm64" />
   </Configurations>
-  <Project Path="Cli/GitSubstation.Cli.csproj">
+  <Project Path="GitSubstation.Cli/GitSubstation.Cli.csproj">
     <Platform Solution="*|linux-arm64" Project="linux-arm64" />
     <Platform Solution="*|linux-x64" Project="linux-x64" />
     <Platform Solution="*|osx-arm64" Project="osx-arm64" />
@@ -19,8 +19,8 @@
     <Platform Solution="*|win-x86" Project="win-x86" />
     <Platform Solution="Debug|Any CPU" Project="win-x64" />
   </Project>
-  <Project Path="Core/GitSubstation.Core.csproj" />
-  <Project Path="Gui/GitSubstation.Gui.csproj">
+  <Project Path="GitSubstation.Core/GitSubstation.Core.csproj" />
+  <Project Path="GitSubstation.Avalonia/GitSubstation.Avalonia.csproj">
     <Platform Solution="*|linux-arm64" Project="linux-arm64" />
     <Platform Solution="*|linux-x64" Project="linux-x64" />
     <Platform Solution="*|osx-arm64" Project="osx-arm64" />
@@ -30,5 +30,5 @@
     <Platform Solution="*|win-x86" Project="win-x86" />
     <Platform Solution="Debug|Any CPU" Project="win-x64" />
   </Project>
-  <Project Path="tests/GitSubstation.Tests.csproj" />
+  <Project Path="GitSubstation.Tests/GitSubstation.Tests.csproj" />
 </Solution>

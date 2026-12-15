@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using GitSubstation.Core;
 
-namespace GitSubstation.Gui;
+namespace GitSubstation.Avalonia;
 
 public partial class BranchPicker : Window
 {

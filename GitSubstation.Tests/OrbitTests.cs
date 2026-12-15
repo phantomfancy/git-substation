@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using GitSubstation.Core;
-using GitSubstation.Gui;
+using GitSubstation.Avalonia;
 using Xunit;
 
 [assembly: AvaloniaTestApplication(typeof(GitSubstation.Tests.TestAppBuilder))]

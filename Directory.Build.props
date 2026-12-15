@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Gui' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Avalonia' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli'">
     <Platforms>AnyCPU;win-x64;win-arm64;win-x86;linux-x64;linux-arm64;osx-x64;osx-arm64</Platforms>
     <RuntimeIdentifier Condition="'$(Platform)' != '' And '$(Platform)' != 'AnyCPU'">$(Platform)</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>

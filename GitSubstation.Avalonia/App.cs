@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 
-namespace GitSubstation.Gui;
+namespace GitSubstation.Avalonia;
 
 public partial class App : Application
 {

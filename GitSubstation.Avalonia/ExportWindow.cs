@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GitSubstation.Core;
 
-namespace GitSubstation.Gui;
+namespace GitSubstation.Avalonia;
 
 public partial class ExportWindow : Window
 {

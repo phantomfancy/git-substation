@@ -4,6 +4,6 @@
     <AssemblyName>gssn</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Core/GitSubstation.Core.csproj" />
+    <ProjectReference Include="../GitSubstation.Core/GitSubstation.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GitSubstation.Core;
-using static GitSubstation.Gui.MainWindow;
+using static GitSubstation.Avalonia.MainWindow;
 
-namespace GitSubstation.Gui;
+namespace GitSubstation.Avalonia;
 
 public partial class SettingsWindow : Window
 {
