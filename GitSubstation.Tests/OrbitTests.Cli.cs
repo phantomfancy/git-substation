@@ -197,6 +197,41 @@ public sealed partial class OrbitTests
     }
 
     [Fact]
+    public void ChineseSvnUrlAndTrackingRef()
+    {
+        var root = CreateProject("图纸/主线");
+        var url = $"{root}/图纸/主线";
+        var encoded = new Uri(url).AbsoluteUri;
+        const string repo = "工作目录";
+        const string tracking = "svn/主线";
+        Assert.Equal("r1\t.", Cli("list-svn", url, "--show-revision"));
+        Cli("new", repo, "--svn", url, "--branch", "本地", ".", tracking, "-");
+        var tip = Git(repo, "rev-parse", "本地");
+        Assert.Equal(tip, Git(repo, "rev-parse", tracking));
+        Assert.Equal(new Uri(GitSvnConfigurator.SvnUrl(url)).AbsoluteUri, Git(repo, "config", "svn-remote.svn.url"));
+        var core = new GitSvnConfigurator(new Tools());
+        var branch = Assert.Single(core.Open(Path.Combine(lab.FullName, repo)).Branches);
+        Assert.Equal(tracking, branch.Svn?.Tracking);
+        Assert.Equal("", branch.Svn?.Path);
+
+        // Older repositories stored the literal URL. Reopening must not rewrite it.
+        var literal = GitSvnConfigurator.SvnUrl(url);
+        Git(repo, "config", "svn-remote.svn.url", literal);
+        var script = Cli("edit", repo, "--svn", encoded, "--branch", "本地", ".", tracking, "-", "--export", "edit.sh");
+        Assert.DoesNotContain("svn-remote.", script);
+        Assert.Equal(literal, Git(repo, "config", "svn-remote.svn.url"));
+
+        Run("git", "clone", repo, "restored");
+        Cli("edit", "restored", "--svn", url, "--from-history");
+        Assert.Equal(":refs/remotes/svn/本地", Git("restored", "config", "svn-remote.svn.fetch"));
+        Assert.Equal(tip, Git("restored", "rev-parse", "svn/本地"));
+
+        Cli("new", "nested", "--svn", $"{root}/图纸", "--branch", "main", "主线", "svn/main", "-");
+        Assert.Equal(tip, Git("nested", "rev-parse", "svn/main"));
+        Assert.Equal("图纸/主线", Git("nested", "show", "main:source.txt"));
+    }
+
+    [Fact]
     public void ListSingleSvnBranch()
     {
         var url = CreateProject("src");

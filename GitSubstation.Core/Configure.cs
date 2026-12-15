@@ -26,6 +26,7 @@ public sealed partial class GitSvnConfigurator
         var setup = new Setup(existing?.Directory ?? directory, existing == null, tools);
         if (existing == null) setup.Git("init", "-b", primary, "--", directory);
         ResolveSiblingBranches(branches, existing);
+        ResolveUnicodeRoots(branches, existing);
         ConfigureRemotes(setup, branches, existing);
 
         var mappings = existing?.Mappings.ToList() ?? [];
@@ -125,6 +126,29 @@ public sealed partial class GitSvnConfigurator
         }
     }
 
+    // git-svn strips the remote URL prefix from unescaped SVN log paths.
+    // A percent-encoded prefix prevents subdirectory fetches from matching any revision.
+    private void ResolveUnicodeRoots(List<Branch> rows, Repository? existing)
+    {
+        var remotes = rows.Where(b => b.Svn is { Path.Length: > 0 })
+            .Select(b => b.Svn!.Remote).Distinct().ToArray();
+        foreach (var remote in remotes)
+        {
+            var url = SvnUrl(remote.Url).TrimEnd('/');
+            if (url.All(char.IsAscii) || existing?.SvnRemotes.Contains(remote) == true) continue;
+            var root = SvnUrl(Svn(url, "info", "--show-item", "repos-root-url").Run()).TrimEnd('/');
+            if (!url.StartsWith(root + "/", StringComparison.Ordinal)) continue;
+            var prefix = url[(root.Length + 1)..];
+            var parent = remote with { Url = root };
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Svn is not { } svn || svn.Remote != remote) continue;
+                var path = (prefix + "/" + svn.Path).TrimEnd('/');
+                rows[i] = rows[i] with { Svn = new(parent, path, svn.Tracking) };
+            }
+        }
+    }
+
     private static void ConfigureRemotes(Setup setup, List<Branch> rows, Repository? existing)
     {
         var git = rows.Select(b => b.Git?.Remote).OfType<Remote>().Distinct().ToList();
@@ -149,7 +173,7 @@ public sealed partial class GitSvnConfigurator
         foreach (var remote in svn)
         {
             var old = existing?.SvnRemotes.Find(r => r.Name == remote.Name);
-            if (old == null) setup.Git("config", $"svn-remote.{remote.Name}.url", remote.Url);
+            if (old == null) setup.Git("config", $"svn-remote.{remote.Name}.url", EncodedUrl(remote.Url));
             else if (old != remote)
                 throw new ArgumentException(Message($"SVN remote {remote.Name} already has a different URL. Use another name.",
                     $"SVN 远端 {remote.Name} 已有其他地址，请使用新的远端名。"));

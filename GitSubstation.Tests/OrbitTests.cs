@@ -52,23 +52,103 @@ public sealed partial class OrbitTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task CreateTwoRepositoriesInOneWindow()
+    {
+        Run("git", "init", "-b", "main", "remote");
+        Git("remote", "-c", "user.name=Tester", "-c", "user.email=tester@example.invalid",
+            "commit", "--allow-empty", "-m", "Initial commit");
+        Git("remote", "branch", "next");
+
+        var main = new MainWindow();
+        main.Show();
+        var source = main.FindControl<RadioButton>("FromGit")!;
+        var remote = main.FindControl<TextBox>("GitUrl")!;
+        var location = main.FindControl<TextBox>("Location")!;
+        var rows = main.FindControl<StackPanel>("Rows")!.Children;
+        var run = main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "直接执行");
+        source.IsChecked = true;
+        remote.Text = Path.Combine(lab.FullName, "remote");
+
+        foreach (var name in new[] { "main", "next" })
+        {
+            var row = Assert.IsType<BranchLine>(Assert.Single(rows));
+            Assert.False(location.IsReadOnly);
+            Assert.True(string.IsNullOrEmpty(location.Text));
+            Assert.True(row.FindControl<RadioButton>("Primary")!.IsChecked);
+            Assert.True(row.FindControl<Button>("Remove")!.IsVisible);
+            Assert.True(source.IsChecked);
+            Assert.Equal(Path.Combine(lab.FullName, "remote"), remote.Text);
+            row.FindControl<TextBox>("Local")!.Text = name;
+            row.FindControl<TextBox>("Upstream")!.Text = name;
+            if (name == "main")
+            {
+                location.Text = lab.FullName;
+                Click(run);
+                await WaitFor(() => main.IsEnabled);
+                Assert.Equal(lab.FullName, location.Text);
+                Assert.Same(row, Assert.Single(rows));
+            }
+            location.Text = Path.Combine(lab.FullName, name);
+            Click(run);
+            await WaitFor(() => main.IsEnabled);
+            Assert.Equal("配置完成。", main.FindControl<TextBlock>("Status")!.Text);
+            Assert.Equal(name, Git(name, "branch", "--show-current"));
+            Assert.True(string.IsNullOrEmpty(location.Text));
+            var empty = Assert.IsType<BranchLine>(Assert.Single(rows));
+            Assert.All(empty.GetVisualDescendants().OfType<TextBox>(), box => Assert.True(string.IsNullOrEmpty(box.Text)));
+        }
+        main.Close();
+    }
+
+    [AvaloniaFact]
     public async Task SelectSingleSvnBranch()
     {
         var url = CreateProject("src");
         var main = new MainWindow();
         main.Show();
-        main.FindControl<TextBox>("SvnUrl")!.Text = url;
-        Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
-        var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
-        var branch = Assert.Single(await Entries(picker));
-        Assert.Equal("r1   catalog", branch.Content);
-        Assert.Equal(FontWeight.Bold, branch.FontWeight);
-        branch.IsChecked = true;
-        Click(branch);
-        Click(picker.FindControl<Button>("Confirm")!);
-
         var rows = main.FindControl<StackPanel>("Rows")!.Children;
-        await WaitFor(() => Mapping((BranchLine)rows[0]) == ("catalog", ".", "svn/catalog"));
+        foreach (var local in new[] { "main", "work" })
+        {
+            var row = Assert.IsType<BranchLine>(Assert.Single(rows));
+            Assert.Equal("main", row.FindControl<TextBox>("Local")!.Text);
+            if (local != "main") row.FindControl<TextBox>("Local")!.Text = local;
+            main.FindControl<TextBox>("SvnUrl")!.Text = url;
+            Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
+            var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
+            var branch = Assert.Single(await Entries(picker));
+            Assert.Equal("r1   catalog", branch.Content);
+            Assert.Equal(FontWeight.Bold, branch.FontWeight);
+            branch.IsChecked = true;
+            Click(branch);
+            Click(picker.FindControl<Button>("Confirm")!);
+            await WaitFor(() => Mapping(row).SvnPath == ".");
+            Assert.Equal((local, ".", "svn/catalog"), Mapping(row));
+            Assert.Single(rows);
+            Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "新建"));
+        }
+        main.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ExportSvnBranchWithEmptyTrackingRef()
+    {
+        string url = CreateProject("branches/pilot");
+        var main = new MainWindow();
+        main.Show();
+        main.FindControl<TextBox>("SvnUrl")!.Text = url;
+        main.FindControl<TextBox>("Location")!.Text = Path.Combine(lab.FullName, "checkout");
+        BranchLine row = main.GetVisualDescendants().OfType<BranchLine>().Single();
+        row.FindControl<TextBox>("SvnBranch")!.Text = "branches/pilot";
+
+        Click(main.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "导出脚本…"));
+        ExportWindow export = main.OwnedWindows.OfType<ExportWindow>().Single();
+        Click(export.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "生成预览"));
+        await WaitFor(() => export.IsEnabled);
+
+        string? script = export.FindControl<TextBox>("Script")!.Text;
+        Assert.Contains("git init -b main", script);
+        Assert.Contains("branches/pilot:refs/remotes/svn/pilot", script);
+        export.Close();
         main.Close();
     }
 
@@ -78,7 +158,8 @@ public sealed partial class OrbitTests : IDisposable
         var url = new Uri(lab.FullName).AbsoluteUri;
         Run("svnadmin", "create", lab.FullName);
         Run("svn", "mkdir", "--parents", "-m", "Create branches",
-            $"{url}/Orbit/trunk/src", $"{url}/Orbit/branches/edge", $"{url}/Orbit/branches/pilot", $"{url}/Orbit/tags/v1");
+            $"{url}/Orbit/trunk/src", $"{url}/Orbit/branches/edge", $"{url}/Orbit/branches/pilot",
+            $"{url}/Orbit/tags/v1", $"{url}/Other/trunk");
 
         var main = new MainWindow();
         Assert.Equal("GitSubstation", main.Title);
@@ -87,9 +168,9 @@ public sealed partial class OrbitTests : IDisposable
         Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
         var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
         var branches = await Entries(picker);
-        Assert.Equal(new[] { "r1   Orbit/trunk", "r1   Orbit/branches/edge", "r1   Orbit/branches/pilot" },
+        Assert.Equal(new[] { "r1   Orbit/trunk", "r1   Other/trunk", "r1   Orbit/branches/edge", "r1   Orbit/branches/pilot" },
             branches.Select(b => b.Content).ToArray());
-        foreach (var branch in branches)
+        foreach (var branch in new[] { branches[2], branches[0], branches[3], branches[1] })
         {
             branch.IsChecked = true;
             Click(branch);
@@ -99,18 +180,20 @@ public sealed partial class OrbitTests : IDisposable
         Click(confirm);
 
         var rows = main.FindControl<StackPanel>("Rows")!.Children;
-        await WaitFor(() => rows.Count == 3);
+        await WaitFor(() => rows.Count == 4);
         var lines = rows.Cast<BranchLine>().ToArray();
-        Assert.Equal(("main", "Orbit/trunk", "svn/main"), Mapping(lines[0]));
+        Assert.Equal(("main", "Orbit/trunk", "svn/trunk"), Mapping(lines[0]));
         Assert.Equal(("edge", "Orbit/branches/edge", "svn/edge"), Mapping(lines[1]));
         Assert.Equal(("pilot", "Orbit/branches/pilot", "svn/pilot"), Mapping(lines[2]));
+        Assert.Equal(("main-2", "Other/trunk", "svn/trunk-2"), Mapping(lines[3]));
 
+        lines[1].FindControl<TextBox>("Tracking")!.Text = "svn/custom";
         Click(lines[1].FindControl<Button>("PickSvn")!);
         var single = await Entries(main.OwnedWindows.OfType<BranchPicker>().Single());
-        Assert.Equal(FontWeight.Bold, single[1].FontWeight);
-        Assert.NotEqual(FontWeight.Bold, single[2].FontWeight);
-        Click(single[2]);
-        await WaitFor(() => Mapping(lines[1]) == ("edge", "Orbit/branches/pilot", "svn/edge"));
+        Assert.Equal(FontWeight.Bold, single[2].FontWeight);
+        Assert.NotEqual(FontWeight.Bold, single[3].FontWeight);
+        Click(single[3]);
+        await WaitFor(() => Mapping(lines[1]) == ("edge", "Orbit/branches/pilot", "svn/custom"));
 
         Run("svn", "mkdir", "--parents", "-m", "Start project", $"{url}/branch/Orbit");
         Run("svn", "copy", "--parents", "-m", "Create branch", $"{url}/branch/Orbit", $"{url}/branch/team/Orbit");
@@ -125,12 +208,23 @@ public sealed partial class OrbitTests : IDisposable
         Assert.NotEqual(FontWeight.Bold, team.FontWeight);
         team.IsChecked = true;
         Click(team);
+        related[0].IsChecked = true;
+        Click(related[0]);
         Click(picker.FindControl<Button>("Confirm")!);
-        await WaitFor(() => Mapping((BranchLine)rows[0]) == ("team", "../team/Orbit", "svn/team"));
+        await WaitFor(() => rows.Count == 2);
+        Assert.Equal(("main", ".", "svn/Orbit"), Mapping((BranchLine)rows[0]));
+        Assert.Equal(("team", "../team/Orbit", "svn/team"), Mapping((BranchLine)rows[1]));
+        Click(((BranchLine)rows[1]).FindControl<Button>("Remove")!);
+        var primary = (BranchLine)rows[0];
+        Click(primary.FindControl<Button>("PickSvn")!);
+        var choices = await Entries(main.OwnedWindows.OfType<BranchPicker>().Single());
+        Click(choices[1]);
+        await WaitFor(() => Mapping(primary).SvnPath == "../team/Orbit");
+        Assert.Equal(("main", "../team/Orbit", "svn/team"), Mapping(primary));
         main.Close();
     }
 
-    private static (string?, string?, string?) Mapping(BranchLine line) =>
+    private static (string? Local, string? SvnPath, string? Tracking) Mapping(BranchLine line) =>
         (line.FindControl<TextBox>("Local")!.Text, line.FindControl<TextBox>("SvnBranch")!.Text,
             line.FindControl<TextBox>("Tracking")!.Text);
 

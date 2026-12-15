@@ -36,6 +36,13 @@ public partial class MainWindow : Window
         try { tools = Tools.Load(); }
         catch (Exception ex) { Report(ex.Message); }
         AddLine();
+        FromGit.IsCheckedChanged += (_, _) =>
+        {
+            if (Rows.Children.Count != 1 || repository != null) return;
+            var row = Lines.First();
+            if (Value(row.SvnBranch) != "" || Value(row.Upstream) != "" || Value(row.Tracking) != "") return;
+            if (Value(row.Local) is "" or "main") row.Local.Text = FromGit.IsChecked == true ? "" : "main";
+        };
     }
 
     private void Report(string message)
@@ -53,15 +60,21 @@ public partial class MainWindow : Window
     {
         repository = null;
         History.IsVisible = false;
-        Rows.Children.Clear();
         Location.IsReadOnly = false;
         BrowseButton.IsEnabled = Source.IsVisible = SourceLabel.IsVisible = true;
         ((RadioButton)Source.Children[0]).IsChecked = true;
         TitleText.Text = "新建仓库";
-        GitUrl.Text = SvnUrl.Text = Location.Text = "";
+        GitUrl.Text = SvnUrl.Text = "";
         GitName.Text = "origin";
         SvnName.Text = "svn";
         Report("");
+        ClearTarget();
+    }
+
+    private void ClearTarget()
+    {
+        Location.Text = "";
+        Rows.Children.Clear();
         AddLine();
     }
 
@@ -132,6 +145,8 @@ public partial class MainWindow : Window
                 foreach (var other in Lines.Where(r => r != line)) other.Primary.IsChecked = false;
         };
         line.Primary.IsChecked = Rows.Children.Count == 1;
+        if (repository == null && FromGit.IsChecked != true && Rows.Children.Count == 1)
+            line.Local.Text = "main";
         line.Remove.Click += (_, _) =>
         {
             Rows.Children.Remove(line);
@@ -145,6 +160,30 @@ public partial class MainWindow : Window
     private async void AddSvn(object? sender, RoutedEventArgs e) => await Pick(true);
     private async void AddGit(object? sender, RoutedEventArgs e) => await Pick(false);
 
+    private static string GetSvnBranchName(string url, string path)
+    {
+        string name = (path == "." ? url : path).TrimEnd('/').Split('/').Last();
+        if (path.StartsWith("../", StringComparison.Ordinal) && url.EndsWith("/" + name, StringComparison.Ordinal))
+        {
+            // A sibling such as ../team/Orbit shares the project's directory name.
+            return path.Split('/').First(part => part != "..");
+        }
+
+        return name;
+    }
+
+    private static string GetAvailableName(string name, IEnumerable<string> usedNames)
+    {
+        string candidate = name;
+        int suffix = 2;
+        while (usedNames.Contains(candidate))
+        {
+            candidate = $"{name}-{suffix++}";
+        }
+
+        return candidate;
+    }
+
     private async Task Pick(bool svn, BranchLine? line = null)
     {
         var url = svn ? Svn.Url : Git.Url;
@@ -153,26 +192,41 @@ public partial class MainWindow : Window
         var current = active == null ? "" : Value(active.SvnBranch);
         var picker = new BranchPicker(new(tools), url, svn, line == null, current == "" ? "." : current);
         if (await picker.ShowDialog<string[]?>(this) is not { } selected) return;
+        var primary = svn && repository == null && FromGit.IsChecked != true && current == "" ? active : null;
+        var first = primary == null ? null : selected.MinBy(path => path == "." ? 0 :
+            path.Split('/').Last().ToLowerInvariant() switch { "trunk" => 1, "main" => 2, _ => 3 });
         foreach (var item in selected)
         {
-            var name = svn ? (item == "." ? url : item).Split('/').Last() : item;
-            if (svn && item.StartsWith("../", StringComparison.Ordinal) && url.EndsWith("/" + name, StringComparison.Ordinal))
-                name = item.Split('/').First(part => part != "..");
-            if (svn && name.Equals("trunk", StringComparison.OrdinalIgnoreCase)) name = "main";
-            var row = line ?? Lines.FirstOrDefault(r => Value(r.Local) == name &&
-                (!svn || Value(r.SvnBranch) == "" || Value(r.SvnBranch) == item));
+            string branchName = svn ? GetSvnBranchName(url, item) : item;
+            string localName = svn && branchName.Equals("trunk", StringComparison.OrdinalIgnoreCase) ? "main" : branchName;
+            var row = line;
+            if (svn) row ??= Lines.FirstOrDefault(r => Value(r.SvnBranch) == item);
+            if (item == first) row ??= primary;
+            row ??= Lines.FirstOrDefault(r => r != primary && Value(r.Local) == localName &&
+                (!svn || Value(r.SvnBranch) == ""));
             if (row == null)
             {
-                var suffix = 2;
-                var stem = name;
-                while (Lines.Any(r => Value(r.Local) == name)) name = stem + "-" + suffix++;
+                localName = GetAvailableName(localName, Lines.Select(other => Value(other.Local)));
                 row = Lines.FirstOrDefault(r => Value(r.Local) == "") ?? AddLine();
             }
-            if (Value(row.Local) == "") row.Local.Text = name;
+            if (Value(row.Local) == "")
+            {
+                row.Local.Text = localName;
+            }
             if (svn)
             {
+                string tracking = Value(row.Tracking);
+                string previousPath = Value(row.SvnBranch);
+                bool usedDefaultRef = row.Original == null && previousPath != "" &&
+                    tracking == "svn/" + GetSvnBranchName(url, previousPath);
+                if (tracking == "" || usedDefaultRef)
+                {
+                    IEnumerable<string> otherRefs = Lines.Where(other => other != row)
+                        .Select(other => Value(other.Tracking));
+                    row.Tracking.Text = GetAvailableName("svn/" + branchName, otherRefs);
+                }
+
                 row.SvnBranch.Text = item;
-                if (Value(row.Tracking) == "") row.Tracking.Text = "svn/" + Value(row.Local);
             }
             else row.Upstream.Text = item;
         }
@@ -187,8 +241,18 @@ public partial class MainWindow : Window
         var prior = line.Original;
         var svn = prior?.Svn?.Remote is { } s && s != repository?.SvnRemotes.FirstOrDefault() ? s : Svn;
         var git = prior?.Git?.Remote is { } g && g != repository?.GitRemotes.FirstOrDefault() ? g : Git;
-        return new(local, path == "" ? null : new(svn, path == "." ? "" : path, tracking == "" ? $"svn/{local}" : tracking),
-            upstream == "" ? null : new(git, upstream));
+        SvnBranch? svnBranch = null;
+        if (path != "")
+        {
+            if (tracking == "")
+            {
+                tracking = "svn/" + GetSvnBranchName(svn.Url, path);
+            }
+
+            svnBranch = new SvnBranch(svn, path == "." ? "" : path, tracking);
+        }
+
+        return new Branch(local, svnBranch, upstream == "" ? null : new GitBranch(git, upstream));
     }
 
     private async Task Work(Func<Task> action)
@@ -209,7 +273,8 @@ public partial class MainWindow : Window
         var progress = new Progress<string>(name => Report("正在执行 " + name));
         await Task.Run(() => new GitSvnConfigurator(tools).Configure(path, rows, primary, git, repository)
             .Execute(((IProgress<string>)progress).Report));
-        await LoadRepository(path);
+        if (repository == null) ClearTarget();
+        else await LoadRepository(path);
         Report("配置完成。");
     });
 

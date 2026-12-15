@@ -14,7 +14,8 @@ public record GitBranch(Remote Remote, string Name)
 
 public record SvnBranch(Remote Remote, string Path, string Tracking)
 {
-    public string Url => (Remote.Url.TrimEnd('/') + "/" + Path.Trim('/')).TrimEnd('/');
+    // git-svn-id contains the escaped URL even when the fetch path is plain text.
+    public string Url => GitSvnConfigurator.EncodedUrl((Remote.Url.TrimEnd('/') + "/" + Path.Trim('/')).TrimEnd('/'));
     public string Ref => $"refs/remotes/{Tracking}";
     internal string Fetch => $"{Path.Trim('/')}:{Ref}";
 }
@@ -26,13 +27,13 @@ public record Repository(string Directory, string Current, List<Branch> Branches
 {
     public IEnumerable<Branch> FromHistory(Remote svn)
     {
-        var root = svn.Url.TrimEnd('/');
+        var root = GitSvnConfigurator.EncodedUrl(svn.Url).TrimEnd('/');
         if (root == "") yield break;
         foreach (var branch in Branches)
         {
             if (!Candidates.TryGetValue(branch.Local, out var url)) continue;
             if (url != root && !url.StartsWith(root + "/", StringComparison.Ordinal)) continue;
-            var path = url[root.Length..].TrimStart('/');
+            var path = Uri.UnescapeDataString(url[root.Length..].TrimStart('/'));
             yield return branch with { Svn = new(svn, path, "svn/" + branch.Local) };
         }
     }
@@ -41,15 +42,21 @@ public record Repository(string Directory, string Current, List<Branch> Branches
 public sealed partial class GitSvnConfigurator(Tools tools)
 {
     // Native svn.exe and the MSYS build of git-svn use different file URLs.
-    public static string SvnUrl(string url) => OperatingSystem.IsWindows()
-        ? Regex.Replace(url, "^file:///([A-Za-z]):/", m => $"file:///{m.Groups[1].Value.ToLowerInvariant()}/")
-        : url;
+    public static string SvnUrl(string url)
+    {
+        if (OperatingSystem.IsWindows())
+            url = Regex.Replace(url, "^file:///([A-Za-z]):/", m => $"file:///{m.Groups[1].Value.ToLowerInvariant()}/");
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.ToString() : url;
+    }
+
+    internal static string EncodedUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsoluteUri : url;
 
     private Command Svn(string url, params string[] args)
     {
         if (OperatingSystem.IsWindows())
             url = Regex.Replace(url, "^file:///([A-Za-z])/", "file:///$1:/");
-        return new Command(tools.Svn, [..args, "--non-interactive", "--", url]);
+        return new Command(tools.Svn, [..args, "--non-interactive", "--", EncodedUrl(url)]);
     }
 
     public SvnBranchInfo[] ListSvnBranches(string projectUrl)
@@ -207,7 +214,7 @@ public sealed partial class GitSvnConfigurator(Tools tools)
         var history = new Command(tools.Git, ["log", "-1", "--first-parent",
             "--grep=^git-svn-id: ", "--format=%B", reference]).Run(directory);
         var id = Regex.Match(history, @"(?m)^git-svn-id: (.+)@\d+ [\da-fA-F-]+");
-        return id.Success ? id.Groups[1].Value : null;
+        return id.Success ? EncodedUrl(id.Groups[1].Value) : null;
     }
 
     public Repository Open(string directory)
@@ -224,7 +231,7 @@ public sealed partial class GitSvnConfigurator(Tools tools)
             .Select(group => new Remote(group.Key[prefix.Length..^4], group.First())).ToList();
 
         var git = Remotes("remote.");
-        var svn = Remotes("svn-remote.");
+        var svn = Remotes("svn-remote.").Select(r => r with { Url = SvnUrl(r.Url) }).ToList();
         var mappings = new List<SvnBranch>();
         foreach (var remote in svn)
         foreach (var fetch in config[$"svn-remote.{remote.Name}.fetch"])
