@@ -1,4 +1,5 @@
 using System.Reflection;
+using GitSubstation.Core;
 using Xunit;
 
 namespace GitSubstation.Tests;
@@ -137,11 +138,62 @@ public sealed partial class OrbitTests
             "--branch", "other", "source", "=", "-", "--branch", "early", "early", "=", "-"];
 
         var script = Cli([..args, "--export", "setup.sh"]);
-        Assert.Contains("'svn' 'fetch' '-r' '2:HEAD' 'svn'", script);
-        Assert.Contains("'svn' 'fetch' '-r' '1:HEAD' 'svn'", script);
+        Assert.Contains("git svn fetch -r 2:HEAD svn", script);
+        Assert.Contains("git svn fetch -r 1:HEAD svn", script);
         Cli(args);
         Assert.Equal("Original branch", Git("checkout", "log", "-1", "--format=%s", "main^"));
         Assert.Equal("First project", Git("checkout", "log", "-1", "--format=%s", "early"));
+    }
+
+    [Fact]
+    public void PowerShellScriptQuotesOnlySpecialArguments()
+    {
+        var git = new GitBranch(new Remote("origin", "git@example.org:team/orbit.git"), "main");
+        var setup = new GitSvnConfigurator(new Tools()).Configure("Orbit's $copy", [new Branch("main", null, git)], "main");
+        var script = setup.Script("ps1");
+
+        Assert.Contains("git init -b main -- 'Orbit''s $copy'", script);
+        Assert.Contains("git remote add origin git@example.org:team/orbit.git", script);
+        Assert.Contains("git branch --set-upstream-to=refs/remotes/origin/main main", script);
+        Assert.DoesNotContain("$LASTEXITCODE", script);
+    }
+
+    [Fact]
+    public void ScriptsUseInlineToolPaths()
+    {
+        var url = GitSvnConfigurator.SvnUrl(CreateProject("trunk"));
+        var bridge = Path.Combine(Run("git", "--exec-path"), "git-svn");
+        var cli = Path.Combine(lab.FullName, Path.GetFileName(CliPath));
+        File.Copy(CliPath, cli);
+        Run(cli, "tools", "--git-svn-path", bridge);
+        Run(cli, "new", "direct", "--svn", url, "--branch", "main", "trunk", "=", "-");
+        var svn = new SvnBranch(new Remote("svn", url), "trunk", "svn/main");
+        var tools = new Tools { GitSvn = bridge };
+
+        void Check(string format, string interpreter, params string[] args)
+        {
+            var file = $"setup.{format}";
+            var dest = $"script {format}";
+            var setup = new GitSvnConfigurator(tools).Configure(dest, [new Branch("main", svn, null)], "main");
+            var script = setup.Script(format);
+            Assert.Contains("git init -b main -- ", script);
+            Assert.Contains("git svn fetch svn", setup.Script(format, new Tools()));
+            Assert.Contains("custom-bridge fetch svn", setup.Script(format, new Tools { GitSvn = "custom-bridge" }));
+            Assert.Contains(script.Split('\n'), line => line.StartsWith("git ") && line.Contains("--exec-path=") && line.Contains(" svn fetch svn"));
+            Setup.Save(Path.Combine(lab.FullName, file), script, format);
+            Run(interpreter, [..args, file]);
+            Assert.Equal(Git("direct", "show-ref"), Git(dest, "show-ref"));
+            Assert.Equal(Git("direct", "config", "svn-remote.svn.fetch"), Git(dest, "config", "svn-remote.svn.fetch"));
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            Check("ps1", "powershell.exe", "-NoProfile", "-File");
+            Check("bat", "cmd.exe", "/d", "/c");
+        }
+        Check("sh", OperatingSystem.IsWindows()
+            ? Path.Combine(Path.GetDirectoryName(Run("git", "var", "GIT_SHELL_PATH"))!, "bash.exe")
+            : "bash");
     }
 
     [Fact]

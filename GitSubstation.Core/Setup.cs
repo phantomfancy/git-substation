@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace GitSubstation.Core;
 
@@ -43,12 +44,14 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
                     "脚本格式为 ps1、bat 或 sh。"))
             };
         }
+        string Argument(string value) =>
+            Regex.IsMatch(value, @"\A[\w./:-][\w./:=@-]*\z") ? value : Quote(value);
+
         var path = Quote(directory);
         var lines = new List<string>();
         switch (format)
         {
             case "ps1":
-                lines.Add("$ErrorActionPreference = 'Stop'");
                 if (isNew) lines.Add($"if ((Test-Path -LiteralPath {path}) -and (Get-ChildItem -Force -LiteralPath {path})) {{ throw 'Directory is not empty' }}");
                 break;
             case "bat":
@@ -62,23 +65,20 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
         }
         void ChangeDirectory() => lines.Add(format switch
         {
-            "ps1" => $"Set-Location -LiteralPath {path}",
+            "ps1" => $"Set-Location -LiteralPath {path} -ErrorAction Stop",
             "bat" => $"cd /d {path} || exit /b 1",
             _ => $"cd -- {path}"
         });
 
         if (!isNew) ChangeDirectory();
-        foreach (var (gitSvn, args) in commands)
+        foreach (var (useGitSvn, args) in commands)
         {
-            var command = (paths ?? tools).Command(gitSvn, args);
-            var line = string.Join(" ", new[] { command.File }.Concat(command.Args).Select(Quote));
-            lines.Add(format switch
-            {
-                "ps1" => "& " + line + "\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
-                "bat" => line + " || exit /b 1",
-                _ => line
-            });
-            if (!gitSvn && args[0] == "init") ChangeDirectory();
+            var command = (paths ?? tools).Command(useGitSvn, args);
+            var file = Argument(command.File);
+            if (format == "ps1" && file.StartsWith('\'')) file = "& " + file;
+            var line = file + " " + string.Join(" ", command.Args.Select(Argument));
+            lines.Add(format == "bat" ? line + " || exit /b 1" : line);
+            if (!useGitSvn && args[0] == "init") ChangeDirectory();
         }
         return (string.Join("\n", lines) + "\n").ReplaceLineEndings(format == "sh" ? "\n" : "\r\n");
     }

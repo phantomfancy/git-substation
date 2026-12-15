@@ -37,10 +37,13 @@ public sealed record Tools
     {
         if (!gitSvn) return new(Git, args);
         if (GitSvn == "") return new(Git, ["svn", ..args]);
-        // On Windows the bundled git-svn is a Perl script launched by Git.
+        // Git for Windows matches a forward-slash exec path to locate its Perl libraries.
         var path = ExecutablePath(GitSvn);
         if (Path.GetFileName(path) == "git-svn" && Path.IsPathFullyQualified(path))
-            return new(Git, ["--exec-path=" + Path.GetDirectoryName(path), "svn", ..args]);
+        {
+            var execPath = Path.GetDirectoryName(path)!.Replace(Path.DirectorySeparatorChar, '/');
+            return new(Git, ["--exec-path=" + execPath, "svn", ..args]);
+        }
         return new(GitSvn, args);
     }
 
