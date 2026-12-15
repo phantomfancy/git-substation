@@ -22,15 +22,20 @@ public static class TestAppBuilder
 
 public sealed partial class OrbitTests : IDisposable
 {
-    private readonly DirectoryInfo lab = Directory.CreateTempSubdirectory("Orbit-");
+    private readonly DirectoryInfo _workspace = Directory.CreateTempSubdirectory("Orbit-");
 
     public void Dispose()
     {
         // Git and svnadmin create read-only repository files on Windows.
         if (OperatingSystem.IsWindows())
-            foreach (var file in lab.EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            foreach (FileInfo file in _workspace.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
                 file.IsReadOnly = false;
-        lab.Delete(true);
+            }
+        }
+
+        _workspace.Delete(true);
     }
 
     [Fact]
@@ -61,71 +66,78 @@ public sealed partial class OrbitTests : IDisposable
 
         var main = new MainWindow();
         main.Show();
-        var source = main.FindControl<RadioButton>("FromGit")!;
-        var remote = main.FindControl<TextBox>("GitUrl")!;
-        var location = main.FindControl<TextBox>("Location")!;
-        var rows = main.FindControl<StackPanel>("Rows")!.Children;
-        var run = main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "直接执行");
+        RadioButton source = main.FindControl<RadioButton>("FromGit")!;
+        TextBox remote = main.FindControl<TextBox>("GitUrl")!;
+        TextBox location = main.FindControl<TextBox>("Location")!;
+        Controls rows = main.FindControl<StackPanel>("Rows")!.Children;
+        Button run = FindButton(main, "直接执行");
         source.IsChecked = true;
-        remote.Text = Path.Combine(lab.FullName, "remote");
+        remote.Text = Path.Combine(_workspace.FullName, "remote");
 
-        foreach (var name in new[] { "main", "next" })
+        foreach (string name in new[] { "main", "next" })
         {
-            var row = Assert.IsType<BranchLine>(Assert.Single(rows));
+            BranchLine row = Assert.IsType<BranchLine>(Assert.Single(rows));
             Assert.False(location.IsReadOnly);
             Assert.True(string.IsNullOrEmpty(location.Text));
             Assert.True(row.FindControl<RadioButton>("Primary")!.IsChecked);
             Assert.True(row.FindControl<Button>("Remove")!.IsVisible);
             Assert.True(source.IsChecked);
-            Assert.Equal(Path.Combine(lab.FullName, "remote"), remote.Text);
+            Assert.Equal(Path.Combine(_workspace.FullName, "remote"), remote.Text);
             row.FindControl<TextBox>("Local")!.Text = name;
             row.FindControl<TextBox>("Upstream")!.Text = name;
             if (name == "main")
             {
-                location.Text = lab.FullName;
+                location.Text = _workspace.FullName;
                 Click(run);
-                await WaitFor(() => main.IsEnabled);
-                Assert.Equal(lab.FullName, location.Text);
+                await WaitForAsync(() => main.IsEnabled);
+                Assert.Equal(_workspace.FullName, location.Text);
                 Assert.Same(row, Assert.Single(rows));
             }
-            location.Text = Path.Combine(lab.FullName, name);
+
+            location.Text = Path.Combine(_workspace.FullName, name);
             Click(run);
-            await WaitFor(() => main.IsEnabled);
+            await WaitForAsync(() => main.IsEnabled);
             Assert.Equal("配置完成。", main.FindControl<TextBlock>("Status")!.Text);
             Assert.Equal(name, Git(name, "branch", "--show-current"));
             Assert.True(string.IsNullOrEmpty(location.Text));
-            var empty = Assert.IsType<BranchLine>(Assert.Single(rows));
+            BranchLine empty = Assert.IsType<BranchLine>(Assert.Single(rows));
             Assert.All(empty.GetVisualDescendants().OfType<TextBox>(), box => Assert.True(string.IsNullOrEmpty(box.Text)));
         }
+
         main.Close();
     }
 
     [AvaloniaFact]
     public async Task SelectSingleSvnBranch()
     {
-        var url = CreateProject("src");
+        string url = CreateProject("src");
         var main = new MainWindow();
         main.Show();
-        var rows = main.FindControl<StackPanel>("Rows")!.Children;
-        foreach (var local in new[] { "main", "work" })
+        Controls rows = main.FindControl<StackPanel>("Rows")!.Children;
+        foreach (string local in new[] { "main", "work" })
         {
-            var row = Assert.IsType<BranchLine>(Assert.Single(rows));
+            BranchLine row = Assert.IsType<BranchLine>(Assert.Single(rows));
             Assert.Equal("main", row.FindControl<TextBox>("Local")!.Text);
-            if (local != "main") row.FindControl<TextBox>("Local")!.Text = local;
+            if (local != "main")
+            {
+                row.FindControl<TextBox>("Local")!.Text = local;
+            }
+
             main.FindControl<TextBox>("SvnUrl")!.Text = url;
-            Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
-            var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
-            var branch = Assert.Single(await Entries(picker));
+            Click(FindButton(main, "查询分支"));
+            BranchPicker picker = main.OwnedWindows.OfType<BranchPicker>().Single();
+            CheckBox branch = Assert.Single(await GetBranchChoicesAsync(picker));
             Assert.Equal("r1   catalog", branch.Content);
             Assert.Equal(FontWeight.Bold, branch.FontWeight);
             branch.IsChecked = true;
             Click(branch);
             Click(picker.FindControl<Button>("Confirm")!);
-            await WaitFor(() => Mapping(row).SvnPath == ".");
+            await WaitForAsync(() => Mapping(row).SvnPath == ".");
             Assert.Equal((local, ".", "svn/catalog"), Mapping(row));
             Assert.Single(rows);
-            Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "新建"));
+            Click(FindButton(main, "新建"));
         }
+
         main.Close();
     }
 
@@ -136,14 +148,14 @@ public sealed partial class OrbitTests : IDisposable
         var main = new MainWindow();
         main.Show();
         main.FindControl<TextBox>("SvnUrl")!.Text = url;
-        main.FindControl<TextBox>("Location")!.Text = Path.Combine(lab.FullName, "checkout");
+        main.FindControl<TextBox>("Location")!.Text = Path.Combine(_workspace.FullName, "checkout");
         BranchLine row = main.GetVisualDescendants().OfType<BranchLine>().Single();
         row.FindControl<TextBox>("SvnBranch")!.Text = "branches/pilot";
 
-        Click(main.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "导出脚本…"));
+        Click(FindButton(main, "导出脚本…"));
         ExportWindow export = main.OwnedWindows.OfType<ExportWindow>().Single();
-        Click(export.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "生成预览"));
-        await WaitFor(() => export.IsEnabled);
+        Click(FindButton(export, "生成预览"));
+        await WaitForAsync(() => export.IsEnabled);
 
         string? script = export.FindControl<TextBox>("Script")!.Text;
         Assert.Contains("git init -b main", script);
@@ -155,8 +167,8 @@ public sealed partial class OrbitTests : IDisposable
     [AvaloniaFact]
     public async Task SelectSvnBranches()
     {
-        var url = new Uri(lab.FullName).AbsoluteUri;
-        Run("svnadmin", "create", lab.FullName);
+        string url = new Uri(_workspace.FullName).AbsoluteUri;
+        Run("svnadmin", "create", _workspace.FullName);
         Run("svn", "mkdir", "--parents", "-m", "Create branches",
             $"{url}/Orbit/trunk/src", $"{url}/Orbit/branches/edge", $"{url}/Orbit/branches/pilot",
             $"{url}/Orbit/tags/v1", $"{url}/Other/trunk");
@@ -165,61 +177,69 @@ public sealed partial class OrbitTests : IDisposable
         Assert.Equal("GitSubstation", main.Title);
         main.Show();
         main.FindControl<TextBox>("SvnUrl")!.Text = url;
-        Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
-        var picker = main.OwnedWindows.OfType<BranchPicker>().Single();
-        var branches = await Entries(picker);
-        Assert.Equal(new[] { "r1   Orbit/trunk", "r1   Other/trunk", "r1   Orbit/branches/edge", "r1   Orbit/branches/pilot" },
-            branches.Select(b => b.Content).ToArray());
-        foreach (var branch in new[] { branches[2], branches[0], branches[3], branches[1] })
+        Click(FindButton(main, "查询分支"));
+        BranchPicker picker = main.OwnedWindows.OfType<BranchPicker>().Single();
+        CheckBox[] branches = await GetBranchChoicesAsync(picker);
+        string[] expected = ["r1   Orbit/trunk", "r1   Other/trunk", "r1   Orbit/branches/edge", "r1   Orbit/branches/pilot"];
+        Assert.Equal(expected, branches.Select(branch => branch.Content).ToArray());
+
+        // Select edge before trunk to verify that the default branch is independent of click order.
+        CheckBox orbitTrunk = branches[0];
+        CheckBox otherTrunk = branches[1];
+        CheckBox edge = branches[2];
+        CheckBox pilot = branches[3];
+        foreach (CheckBox branch in new[] { edge, orbitTrunk, pilot, otherTrunk })
         {
             branch.IsChecked = true;
             Click(branch);
         }
-        var confirm = picker.FindControl<Button>("Confirm")!;
+        Button confirm = picker.FindControl<Button>("Confirm")!;
         Assert.True(confirm.IsEnabled);
         Click(confirm);
 
-        var rows = main.FindControl<StackPanel>("Rows")!.Children;
-        await WaitFor(() => rows.Count == 4);
-        var lines = rows.Cast<BranchLine>().ToArray();
+        Controls rows = main.FindControl<StackPanel>("Rows")!.Children;
+        await WaitForAsync(() => rows.Count == 4);
+        BranchLine[] lines = rows.Cast<BranchLine>().ToArray();
         Assert.Equal(("main", "Orbit/trunk", "svn/trunk"), Mapping(lines[0]));
         Assert.Equal(("edge", "Orbit/branches/edge", "svn/edge"), Mapping(lines[1]));
         Assert.Equal(("pilot", "Orbit/branches/pilot", "svn/pilot"), Mapping(lines[2]));
         Assert.Equal(("main-2", "Other/trunk", "svn/trunk-2"), Mapping(lines[3]));
 
+        // Changing the SVN path must preserve a manually entered tracking ref.
         lines[1].FindControl<TextBox>("Tracking")!.Text = "svn/custom";
         Click(lines[1].FindControl<Button>("PickSvn")!);
-        var single = await Entries(main.OwnedWindows.OfType<BranchPicker>().Single());
+        CheckBox[] single = await GetBranchChoicesAsync(main.OwnedWindows.OfType<BranchPicker>().Single());
         Assert.Equal(FontWeight.Bold, single[2].FontWeight);
         Assert.NotEqual(FontWeight.Bold, single[3].FontWeight);
         Click(single[3]);
-        await WaitFor(() => Mapping(lines[1]) == ("edge", "Orbit/branches/pilot", "svn/custom"));
+        await WaitForAsync(() => Mapping(lines[1]) == ("edge", "Orbit/branches/pilot", "svn/custom"));
 
+        // An automatically assigned ref follows a newly selected sibling branch.
         Run("svn", "mkdir", "--parents", "-m", "Start project", $"{url}/branch/Orbit");
         Run("svn", "copy", "--parents", "-m", "Create branch", $"{url}/branch/Orbit", $"{url}/branch/team/Orbit");
-        Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "新建"));
+        Click(FindButton(main, "新建"));
         main.FindControl<TextBox>("SvnUrl")!.Text = $"{url}/branch/Orbit";
-        Click(main.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "查询分支"));
+        Click(FindButton(main, "查询分支"));
         picker = main.OwnedWindows.OfType<BranchPicker>().Single();
-        var related = await Entries(picker);
+        CheckBox[] related = await GetBranchChoicesAsync(picker);
         Assert.Equal("r2   Orbit", related[0].Content);
         Assert.Equal(FontWeight.Bold, related[0].FontWeight);
-        var team = related.Single(c => c.Content as string == "r3   ../team/Orbit");
+        CheckBox team = related.Single(c => c.Content as string == "r3   ../team/Orbit");
         Assert.NotEqual(FontWeight.Bold, team.FontWeight);
         team.IsChecked = true;
         Click(team);
         related[0].IsChecked = true;
         Click(related[0]);
         Click(picker.FindControl<Button>("Confirm")!);
-        await WaitFor(() => rows.Count == 2);
+        await WaitForAsync(() => rows.Count == 2);
         Assert.Equal(("main", ".", "svn/Orbit"), Mapping((BranchLine)rows[0]));
         Assert.Equal(("team", "../team/Orbit", "svn/team"), Mapping((BranchLine)rows[1]));
         Click(((BranchLine)rows[1]).FindControl<Button>("Remove")!);
         var primary = (BranchLine)rows[0];
         Click(primary.FindControl<Button>("PickSvn")!);
-        var choices = await Entries(main.OwnedWindows.OfType<BranchPicker>().Single());
+        CheckBox[] choices = await GetBranchChoicesAsync(main.OwnedWindows.OfType<BranchPicker>().Single());
         Click(choices[1]);
-        await WaitFor(() => Mapping(primary).SvnPath == "../team/Orbit");
+        await WaitForAsync(() => Mapping(primary).SvnPath == "../team/Orbit");
         Assert.Equal(("main", "../team/Orbit", "svn/team"), Mapping(primary));
         main.Close();
     }
@@ -228,21 +248,28 @@ public sealed partial class OrbitTests : IDisposable
         (line.FindControl<TextBox>("Local")!.Text, line.FindControl<TextBox>("SvnBranch")!.Text,
             line.FindControl<TextBox>("Tracking")!.Text);
 
-    private static async Task<CheckBox[]> Entries(BranchPicker picker)
+    private static async Task<CheckBox[]> GetBranchChoicesAsync(BranchPicker picker)
     {
-        var entries = picker.FindControl<StackPanel>("Entries")!.Children;
-        await WaitFor(() => entries.Count > 0);
+        Controls entries = picker.FindControl<StackPanel>("Entries")!.Children;
+        await WaitForAsync(() => entries.Count > 0);
         return entries.Cast<CheckBox>().ToArray();
     }
 
+    private static Button FindButton(Window window, string label) =>
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == label);
+
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static async Task WaitFor(Func<bool> ready)
+    private static async Task WaitForAsync(Func<bool> ready)
     {
-        var timer = Stopwatch.StartNew();
+        Stopwatch timer = Stopwatch.StartNew();
         while (!ready())
         {
-            if (timer.Elapsed > TimeSpan.FromSeconds(10)) Assert.Fail("Timed out waiting for the UI.");
+            if (timer.Elapsed > TimeSpan.FromSeconds(10))
+            {
+                Assert.Fail("Timed out waiting for the UI.");
+            }
+
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
@@ -251,22 +278,26 @@ public sealed partial class OrbitTests : IDisposable
     {
         var start = new ProcessStartInfo(file)
         {
-            WorkingDirectory = lab.FullName,
+            WorkingDirectory = _workspace.FullName,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        start.Environment["HOME"] = lab.FullName;
-        start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(lab.FullName, "lab.gitconfig");
+        start.Environment["HOME"] = _workspace.FullName;
+        start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_workspace.FullName, "lab.gitconfig");
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var arg in args) start.ArgumentList.Add(arg);
-        using var process = Process.Start(start)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
+        foreach (string arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using Process process = Process.Start(start)!;
+        Task<string> error = process.StandardError.ReadToEndAsync();
+        string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        var message = error.GetAwaiter().GetResult();
+        string message = error.GetAwaiter().GetResult();
         Assert.True(process.ExitCode == 0, $"{file} {string.Join(' ', args)} ({process.ExitCode})\n{message}\n{output}");
         return output.ReplaceLineEndings("\n").TrimEnd('\n');
     }

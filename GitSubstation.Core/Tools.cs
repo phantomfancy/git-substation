@@ -6,7 +6,9 @@ using Tomlyn.Serialization;
 namespace GitSubstation.Core;
 
 [TomlSerializable(typeof(Tools))]
-internal partial class SettingsContext : TomlSerializerContext { }
+internal partial class SettingsContext : TomlSerializerContext
+{
+}
 
 public sealed record Tools
 {
@@ -20,7 +22,9 @@ public sealed record Tools
     public static Tools Load()
     {
         if (File.Exists(FileName))
+        {
             return TomlSerializer.Deserialize(File.ReadAllText(FileName), SettingsContext.Default.Tools) ?? new();
+        }
 
         var defaults = new Tools();
         defaults.Save();
@@ -35,48 +39,83 @@ public sealed record Tools
 
     internal Command Command(bool gitSvn, params string[] args)
     {
-        if (!gitSvn) return new(Git, args);
-        if (GitSvn == "") return new(Git, ["svn", ..args]);
+        if (!gitSvn)
+        {
+            return new Command(Git, args);
+        }
+
+        if (GitSvn == "")
+        {
+            return new Command(Git, ["svn", .. args]);
+        }
+
         // Git for Windows matches a forward-slash exec path to locate its Perl libraries.
-        var path = ExecutablePath(GitSvn);
+        string path = ExecutablePath(GitSvn);
         if (Path.GetFileName(path) == "git-svn" && Path.IsPathFullyQualified(path))
         {
-            var execPath = Path.GetDirectoryName(path)!.Replace(Path.DirectorySeparatorChar, '/');
-            return new(Git, ["--exec-path=" + execPath, "svn", ..args]);
+            string execPath = Path.GetDirectoryName(path)!.Replace(Path.DirectorySeparatorChar, '/');
+            return new Command(Git, ["--exec-path=" + execPath, "svn", .. args]);
         }
-        return new(GitSvn, args);
+
+        return new Command(GitSvn, args);
     }
 
     public string Versions()
     {
-        string Describe(Command command, string? path = null)
+        static string Describe(Command command, string? path = null)
         {
             try
             {
-                var version = command.Run().Split('\n')[0];
+                string version = command.Run().Split('\n')[0];
                 return $"{path ?? Resolve(command.File)}   {version}";
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         }
-        var svn = Command(true, "--version");
-        var path = ExecutablePath(GitSvn);
+
+        Command gitSvn = Command(true, "--version");
+        string path = ExecutablePath(GitSvn);
         if (path == "")
         {
-            try { path = Path.Combine(new Command(Git, ["--exec-path"]).Run(), "git-svn"); }
-            catch { path = "git svn"; }
+            try
+            {
+                path = Path.Combine(new Command(Git, ["--exec-path"]).Run(), "git-svn");
+            }
+            catch
+            {
+                path = "git svn";
+            }
         }
-        return $"{Describe(new(Git, ["--version"]))}\n{Describe(new(Svn, ["--version", "--quiet"]))}\n{Describe(svn, path)}";
+
+        string gitVersion = Describe(new Command(Git, ["--version"]));
+        string svnVersion = Describe(new Command(Svn, ["--version", "--quiet"]));
+        string gitSvnVersion = Describe(gitSvn, path);
+        return $"{gitVersion}\n{svnVersion}\n{gitSvnVersion}";
     }
 
     private static string Resolve(string name)
     {
-        if (Path.IsPathFullyQualified(name)) return name;
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        if (Path.IsPathFullyQualified(name))
         {
-            var path = Path.Combine(dir, name);
-            if (File.Exists(path)) return path;
-            if (OperatingSystem.IsWindows() && File.Exists(path + ".exe")) return path + ".exe";
+            return name;
         }
+
+        foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        {
+            string path = Path.Combine(dir, name);
+            if (File.Exists(path))
+            {
+                return path;
+            }
+
+            if (OperatingSystem.IsWindows() && File.Exists(path + ".exe"))
+            {
+                return path + ".exe";
+            }
+        }
+
         return name;
     }
 }
@@ -90,27 +129,46 @@ internal record Command(string Program, string[] Args)
         var info = new ProcessStartInfo(File)
         {
             WorkingDirectory = directory ?? Environment.CurrentDirectory,
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
         };
-        foreach (var arg in Args) info.ArgumentList.Add(arg);
+        foreach (string arg in Args)
+        {
+            info.ArgumentList.Add(arg);
+        }
+
         using var process = new Process { StartInfo = info };
-        try { process.Start(); }
+        try
+        {
+            process.Start();
+        }
         catch (System.ComponentModel.Win32Exception ex)
         {
             throw new InvalidOperationException(GitSvnConfigurator.Message(
                 $"Cannot start '{File}' in '{info.WorkingDirectory}' (OS error {ex.NativeErrorCode}).",
                 $"无法在“{info.WorkingDirectory}”中启动“{File}”（系统错误 {ex.NativeErrorCode}）。"), ex);
         }
-        var error = process.StandardError.ReadToEndAsync();
+
+        // Drain stderr while svn log streams its XML to the reader.
+        Task<string> standardError = process.StandardError.ReadToEndAsync();
         if (readOutput != null && process.StandardOutput.Peek() >= 0)
+        {
             readOutput(process.StandardOutput);
-        var output = process.StandardOutput.ReadToEnd();
+        }
+
+        string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        var message = error.GetAwaiter().GetResult().Trim();
+        string message = standardError.GetAwaiter().GetResult().Trim();
         if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{Path.GetFileName(File)} {Args[0]} ({process.ExitCode})\n{message}\n{output}".Trim());
+        {
+            string failure = $"{Path.GetFileName(File)} {Args[0]} ({process.ExitCode})\n{message}\n{output}";
+            throw new InvalidOperationException(failure.Trim());
+        }
+
         return output.TrimEnd('\r', '\n');
     }
 }

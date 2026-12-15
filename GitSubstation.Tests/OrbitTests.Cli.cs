@@ -6,12 +6,12 @@ namespace GitSubstation.Tests;
 
 public sealed partial class OrbitTests
 {
-    private static readonly string CliPath = typeof(OrbitTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+    private static readonly string s_cliPath = typeof(OrbitTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(a => a.Key == "CliPath").Value!;
 
-    private string DepotUrl => new Uri(Path.Combine(lab.FullName, "depot")).AbsoluteUri;
-    private string Cli(params string[] args) => Run(CliPath, args);
-    private string Git(string repo, params string[] args) => Run("git", ["-C", repo, ..args]);
+    private string DepotUrl => new Uri(Path.Combine(_workspace.FullName, "depot")).AbsoluteUri;
+    private string Cli(params string[] args) => Run(s_cliPath, args);
+    private string Git(string repo, params string[] args) => Run("git", ["-C", repo, .. args]);
 
     private string CreateProject(params string[] paths)
     {
@@ -19,14 +19,18 @@ public sealed partial class OrbitTests
         Run("git", "config", "--global", "user.email", "tester@example.invalid");
         Run("git", "config", "--global", "core.autocrlf", "false");
         Run("svnadmin", "create", "depot");
-        var url = DepotUrl + "/catalog";
-        foreach (var path in paths)
+        string url = DepotUrl + "/catalog";
+        foreach (string path in paths)
         {
-            var folder = lab.CreateSubdirectory("import/" + path);
+            DirectoryInfo folder = _workspace.CreateSubdirectory("import/" + path);
             File.WriteAllText(Path.Combine(folder.FullName, "source.txt"), path + "\n");
         }
-        if (Directory.Exists(Path.Combine(lab.FullName, "import/branches")))
-            File.WriteAllText(Path.Combine(lab.FullName, "import/branches/README.txt"), "Not a branch");
+
+        if (Directory.Exists(Path.Combine(_workspace.FullName, "import/branches")))
+        {
+            File.WriteAllText(Path.Combine(_workspace.FullName, "import/branches/README.txt"), "Not a branch");
+        }
+
         Run("svn", "import", "--non-interactive", "import", url, "-m", "Create the Orbit project");
         return url;
     }
@@ -34,7 +38,8 @@ public sealed partial class OrbitTests
     [Fact]
     public void CliRoundTrip()
     {
-        var url = CreateProject("trunk", "branches/pilot", "branches/edge", "tags/v1", "docs", "trunk/src", "branches/pilot/src");
+        string url = CreateProject(
+            "trunk", "branches/pilot", "branches/edge", "tags/v1", "docs", "trunk/src", "branches/pilot/src");
         Assert.Equal("catalog/trunk\ncatalog/branches/edge\ncatalog/branches/pilot", Cli("list-svn", DepotUrl));
         Assert.Equal("trunk\nbranches/edge\nbranches/pilot", Cli("list-svn", url));
         Assert.Equal("edge\npilot", Cli("list-svn", $"{url}/branches"));
@@ -44,18 +49,22 @@ public sealed partial class OrbitTests
         Assert.Equal("", Cli("list-svn", $"{url}/tags/v1"));
         Assert.Equal("", Cli("list-svn", $"{url}/docs/source.txt"));
 
+        // Adding a mapping must not move the branches already imported from SVN.
         const string station = "first station";
-        Cli("new", station, "--svn", url, "--branch", "main", "trunk", "=", "-", "--branch", "pilot", "branches/pilot", "=", "-");
-        var trunk = Git(station, "rev-parse", "main");
-        var pilot = Git(station, "rev-parse", "pilot");
+        Cli("new", station, "--svn", url,
+            "--branch", "main", "trunk", "=", "-",
+            "--branch", "pilot", "branches/pilot", "=", "-");
+        string trunk = Git(station, "rev-parse", "main");
+        string pilot = Git(station, "rev-parse", "pilot");
         Cli("edit", station, "--branch", "edge", "branches/edge", "=", "-");
         Assert.Equal(trunk, Git(station, "rev-parse", "main"));
         Assert.Equal(pilot, Git(station, "rev-parse", "pilot"));
-        var edge = Git(station, "rev-parse", "edge");
+        string edge = Git(station, "rev-parse", "edge");
         Git(station, "commit", "--allow-empty", "-m", "Keep Git-only change");
-        var tip = Git(station, "rev-parse", "main");
+        string tip = Git(station, "rev-parse", "main");
 
-        var mirror = Path.Combine(lab.FullName, "mirror.git");
+        // Restore from a Git mirror whose main branch has one Git-only commit.
+        string mirror = Path.Combine(_workspace.FullName, "mirror.git");
         Run("git", "clone", "--bare", station, mirror);
         Assert.Equal("edge\nmain\npilot", Cli("list-git", mirror));
         const string repo = "restored";
@@ -77,39 +86,47 @@ public sealed partial class OrbitTests
 
         void Rebuild(string format, string interpreter, params string[] args)
         {
-            var file = $"setup.{format}";
-            var dest = $"copy {format}";
-            var preview = Cli("rebuild", repo, "--to", dest, "--portable", "--export", file);
-            var script = File.ReadAllText(Path.Combine(lab.FullName, file));
+            string file = $"setup.{format}";
+            string destination = $"copy {format}";
+            string preview = Cli("rebuild", repo, "--to", destination, "--portable", "--export", file);
+            string script = File.ReadAllText(Path.Combine(_workspace.FullName, file));
             Assert.Equal(preview, script.ReplaceLineEndings("\n").TrimEnd('\n'));
-            try { Run(interpreter, [..args, file]); }
+            try
+            {
+                Run(interpreter, [.. args, file]);
+            }
             catch (System.ComponentModel.Win32Exception ex) when (format == "ps1" && ex.NativeErrorCode == 2)
             {
                 TestContext.Current.AddWarning("PowerShell unavailable. Skipped execution of the exported .ps1.");
                 return;
             }
-            AssertBranches(dest);
+            AssertBranches(destination);
         }
 
         AssertBranches(repo);
         Cli("show", repo);
         Rebuild("ps1", "pwsh", "-NoProfile", "-File");
-        if (OperatingSystem.IsWindows()) Rebuild("bat", "cmd.exe", "/d", "/c");
-        var bash = OperatingSystem.IsWindows()
+        if (OperatingSystem.IsWindows())
+        {
+            Rebuild("bat", "cmd.exe", "/d", "/c");
+        }
+
+        string bash = OperatingSystem.IsWindows()
             ? Path.Combine(Path.GetDirectoryName(Run("git", "var", "GIT_SHELL_PATH"))!, "bash.exe")
             : "bash";
         Rebuild("sh", bash);
 
+        // Recover the mapping from git-svn-id, then unlink and reattach it.
         Run("git", "clone", mirror, "plain");
         Cli("edit", "plain", "--svn", url, "--from-history");
         Assert.Equal(trunk, Git("plain", "rev-parse", "svn/main"));
         Assert.Equal(tip, Git("plain", "rev-parse", "main"));
         Cli("edit", "plain", "--branch", "main", "-", "-", "-");
         Assert.Equal(tip, Git("plain", "rev-parse", "main"));
-        var config = Git("plain", "config", "--local", "--list");
+        string config = Git("plain", "config", "--local", "--list");
         Assert.DoesNotContain("svn-remote.svn.fetch=", config);
         Assert.DoesNotContain("branch.main.remote=", config);
-        for (var i = 0; i < 2; i++)
+        for (int i = 0; i < 2; i++)
         {
             Cli("edit", "plain", "--branch", "main", "trunk", "svn/main", "main");
             Assert.Equal(trunk, Git("plain", "rev-parse", "svn/main"));
@@ -117,9 +134,10 @@ public sealed partial class OrbitTests
             Assert.Equal("trunk:refs/remotes/svn/main", Git("plain", "config", "--get-all", "svn-remote.svn.fetch"));
         }
 
+        // Verify that dcommit reaches the intended SVN branch.
         Git(repo, "switch", "dev");
         Git(repo, "svn", "rebase");
-        File.WriteAllText(Path.Combine(lab.FullName, repo, "round-trip.txt"), "Orbit\n");
+        File.WriteAllText(Path.Combine(_workspace.FullName, repo, "round-trip.txt"), "Orbit\n");
         Git(repo, "add", "round-trip.txt");
         Git(repo, "commit", "-m", "Verify edge round trip");
         Git(repo, "svn", "dcommit");
@@ -130,14 +148,19 @@ public sealed partial class OrbitTests
     [Fact]
     public void FetchStartsAtFirstRevisionIncludingCopyHistory()
     {
-        var url = CreateProject("unrelated");
+        string url = CreateProject("unrelated");
         Run("svn", "import", "import/unrelated", $"{url}/early", "-m", "First project");
         Run("svn", "import", "import/unrelated", $"{url}/source", "-m", "Original branch");
         Run("svn", "copy", $"{url}/source", $"{url}/copy", "-m", "Copy branch");
-        string[] args = ["new", "checkout", "--svn", url, "--branch", "main", "copy", "=", "-",
-            "--branch", "other", "source", "=", "-", "--branch", "early", "early", "=", "-"];
+        string[] args =
+        [
+            "new", "checkout", "--svn", url,
+            "--branch", "main", "copy", "=", "-",
+            "--branch", "other", "source", "=", "-",
+            "--branch", "early", "early", "=", "-"
+        ];
 
-        var script = Cli([..args, "--export", "setup.sh"]);
+        string script = Cli([.. args, "--export", "setup.sh"]);
         Assert.Contains("git svn fetch -r 2:HEAD svn", script);
         Assert.Contains("git svn fetch -r 1:HEAD svn", script);
         Cli(args);
@@ -149,8 +172,9 @@ public sealed partial class OrbitTests
     public void PowerShellScriptQuotesOnlySpecialArguments()
     {
         var git = new GitBranch(new Remote("origin", "git@example.org:team/orbit.git"), "main");
-        var setup = new GitSvnConfigurator(new Tools()).Configure("Orbit's $copy", [new Branch("main", null, git)], "main");
-        var script = setup.Script("ps1");
+        var configurator = new GitSvnConfigurator(new Tools());
+        Setup setup = configurator.Configure("Orbit's $copy", [new Branch("main", null, git)], "main");
+        string script = setup.Script("ps1");
 
         Assert.Contains("git init -b main -- 'Orbit''s $copy'", script);
         Assert.Contains("git remote add origin git@example.org:team/orbit.git", script);
@@ -161,10 +185,10 @@ public sealed partial class OrbitTests
     [Fact]
     public void ScriptsUseInlineToolPaths()
     {
-        var url = GitSvnConfigurator.SvnUrl(CreateProject("trunk"));
-        var bridge = Path.Combine(Run("git", "--exec-path"), "git-svn");
-        var cli = Path.Combine(lab.FullName, Path.GetFileName(CliPath));
-        File.Copy(CliPath, cli);
+        string url = GitSvnConfigurator.SvnUrl(CreateProject("trunk"));
+        string bridge = Path.Combine(Run("git", "--exec-path"), "git-svn");
+        string cli = Path.Combine(_workspace.FullName, Path.GetFileName(s_cliPath));
+        File.Copy(s_cliPath, cli);
         Run(cli, "tools", "--git-svn-path", bridge);
         Run(cli, "new", "direct", "--svn", url, "--branch", "main", "trunk", "=", "-");
         var svn = new SvnBranch(new Remote("svn", url), "trunk", "svn/main");
@@ -172,18 +196,21 @@ public sealed partial class OrbitTests
 
         void Check(string format, string interpreter, params string[] args)
         {
-            var file = $"setup.{format}";
-            var dest = $"script {format}";
-            var setup = new GitSvnConfigurator(tools).Configure(dest, [new Branch("main", svn, null)], "main");
-            var script = setup.Script(format);
+            string file = $"setup.{format}";
+            string destination = $"script {format}";
+            var configurator = new GitSvnConfigurator(tools);
+            Setup setup = configurator.Configure(destination, [new Branch("main", svn, null)], "main");
+            string script = setup.Script(format);
             Assert.Contains("git init -b main -- ", script);
             Assert.Contains("git svn fetch svn", setup.Script(format, new Tools()));
             Assert.Contains("custom-bridge fetch svn", setup.Script(format, new Tools { GitSvn = "custom-bridge" }));
-            Assert.Contains(script.Split('\n'), line => line.StartsWith("git ") && line.Contains("--exec-path=") && line.Contains(" svn fetch svn"));
-            Setup.Save(Path.Combine(lab.FullName, file), script, format);
-            Run(interpreter, [..args, file]);
-            Assert.Equal(Git("direct", "show-ref"), Git(dest, "show-ref"));
-            Assert.Equal(Git("direct", "config", "svn-remote.svn.fetch"), Git(dest, "config", "svn-remote.svn.fetch"));
+            Assert.Contains(script.Split('\n'), line =>
+                line.StartsWith("git ") && line.Contains("--exec-path=") && line.Contains(" svn fetch svn"));
+
+            Setup.Save(Path.Combine(_workspace.FullName, file), script, format);
+            Run(interpreter, [.. args, file]);
+            Assert.Equal(Git("direct", "show-ref"), Git(destination, "show-ref"));
+            Assert.Equal(Git("direct", "config", "svn-remote.svn.fetch"), Git(destination, "config", "svn-remote.svn.fetch"));
         }
 
         if (OperatingSystem.IsWindows())
@@ -199,25 +226,25 @@ public sealed partial class OrbitTests
     [Fact]
     public void ChineseSvnUrlAndTrackingRef()
     {
-        var root = CreateProject("图纸/主线");
-        var url = $"{root}/图纸/主线";
-        var encoded = new Uri(url).AbsoluteUri;
+        string root = CreateProject("图纸/主线");
+        string url = $"{root}/图纸/主线";
+        string encoded = new Uri(url).AbsoluteUri;
         const string repo = "工作目录";
         const string tracking = "svn/主线";
         Assert.Equal("r1\t.", Cli("list-svn", url, "--show-revision"));
         Cli("new", repo, "--svn", url, "--branch", "本地", ".", tracking, "-");
-        var tip = Git(repo, "rev-parse", "本地");
+        string tip = Git(repo, "rev-parse", "本地");
         Assert.Equal(tip, Git(repo, "rev-parse", tracking));
         Assert.Equal(new Uri(GitSvnConfigurator.SvnUrl(url)).AbsoluteUri, Git(repo, "config", "svn-remote.svn.url"));
         var core = new GitSvnConfigurator(new Tools());
-        var branch = Assert.Single(core.Open(Path.Combine(lab.FullName, repo)).Branches);
+        Branch branch = Assert.Single(core.Open(Path.Combine(_workspace.FullName, repo)).Branches);
         Assert.Equal(tracking, branch.Svn?.Tracking);
         Assert.Equal("", branch.Svn?.Path);
 
         // Older repositories stored the literal URL. Reopening must not rewrite it.
-        var literal = GitSvnConfigurator.SvnUrl(url);
+        string literal = GitSvnConfigurator.SvnUrl(url);
         Git(repo, "config", "svn-remote.svn.url", literal);
-        var script = Cli("edit", repo, "--svn", encoded, "--branch", "本地", ".", tracking, "-", "--export", "edit.sh");
+        string script = Cli("edit", repo, "--svn", encoded, "--branch", "本地", ".", tracking, "-", "--export", "edit.sh");
         Assert.DoesNotContain("svn-remote.", script);
         Assert.Equal(literal, Git(repo, "config", "svn-remote.svn.url"));
 
@@ -234,7 +261,7 @@ public sealed partial class OrbitTests
     [Fact]
     public void ListSingleSvnBranch()
     {
-        var url = CreateProject("src");
+        string url = CreateProject("src");
         Run("svn", "mkdir", $"{url}/Orbit", "-m", "Create a standalone project");
         Run("svn", "mkdir", $"{url}/Orbit/src", "-m", "Add sources");
 
@@ -245,7 +272,7 @@ public sealed partial class OrbitTests
     [Fact]
     public void DetectCopiedBranches()
     {
-        var url = CreateProject("Orbit", "Orbit/src");
+        string url = CreateProject("Orbit", "Orbit/src");
         Run("svn", "mkdir", $"{url}/docs", "-m", "Add unrelated documentation");
         Run("svn", "copy", $"{url}/Orbit", $"{url}/Orbit-dev", "-m", "Create a sibling branch");
         Run("svn", "copy", "--parents", $"{url}/Orbit-dev", $"{url}/labs/next", "-m", "Branch from dev");
@@ -261,8 +288,8 @@ public sealed partial class OrbitTests
     [Fact]
     public void MapSiblingBranches()
     {
-        var group = CreateProject("branch/Orbit", "branch/Orbit/src") + "/branch";
-        var project = $"{group}/Orbit";
+        string group = CreateProject("branch/Orbit", "branch/Orbit/src") + "/branch";
+        string project = $"{group}/Orbit";
         Run("svn", "copy", "--parents", project, $"{group}/team/Orbit", "-m", "Make a nested branch");
         Run("svn", "copy", $"{group}/team/Orbit", $"{group}/Preview", "-m", "Copy a branch");
         Run("svn", "copy", "--parents", project, $"{group}/old/Orbit", "-m", "Make a retired branch");
@@ -272,13 +299,15 @@ public sealed partial class OrbitTests
         Assert.Equal(".\n../team/Orbit\n../Preview", Cli("list-svn", project));
         Assert.Equal("r1\t../../Orbit\nr2\t.\nr3\t../../Preview", Cli("list-svn", $"{group}/team/Orbit", "--show-revision"));
 
-        Cli("new", "related", "--svn", project, "--branch", "main", ".", "=", "-", "--branch", "team", "../team/Orbit", "=", "-");
+        Cli("new", "related", "--svn", project,
+            "--branch", "main", ".", "=", "-",
+            "--branch", "team", "../team/Orbit", "=", "-");
         Assert.Equal("Orbit:refs/remotes/svn/main\nteam/Orbit:refs/remotes/svn/team",
             Git("related", "config", "--get-all", "svn-remote.svn.fetch"));
         Assert.Equal("branch/Orbit", Git("related", "show", "team:source.txt"));
 
         Cli("new", "single", "--svn", project, "--branch", "main", ".", "=", "-");
-        var original = Git("single", "config", "svn-remote.svn.url");
+        string original = Git("single", "config", "svn-remote.svn.url");
         Cli("edit", "single", "--branch", "team", "../team/Orbit", "=", "-");
         Assert.Equal(original, Git("single", "config", "svn-remote.svn.url"));
         Assert.Equal("team/Orbit:refs/remotes/svn/team", Git("single", "config", "svn-remote.svn-branches.fetch"));

@@ -19,7 +19,7 @@ public partial class SettingsWindow : Window
         Opened += (_, _) => Detect(this, new RoutedEventArgs());
     }
 
-    private Tools Read() => new()
+    private Tools ReadTools() => new()
     {
         Git = Value(Git) == "" ? "git" : Value(Git),
         Svn = Value(Svn) == "" ? "svn" : Value(Svn),
@@ -29,17 +29,28 @@ public partial class SettingsWindow : Window
 
     private async void Browse(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = false });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-        var box = (sender as Button)?.Tag switch { "Git" => Git, "Svn" => Svn, _ => GitSvnPath };
-        var relative = Path.GetRelativePath(AppContext.BaseDirectory, path);
-        box.Text = Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar)
+        var options = new FilePickerOpenOptions { AllowMultiple = false };
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(options);
+        string? path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (path == null)
+        {
+            return;
+        }
+
+        TextBox pathBox = (sender as Button)?.Tag switch
+        {
+            "Git" => Git,
+            "Svn" => Svn,
+            _ => GitSvnPath
+        };
+        string relative = Path.GetRelativePath(AppContext.BaseDirectory, path);
+        pathBox.Text = Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar)
             ? path : "." + Path.DirectorySeparatorChar + relative;
     }
 
     private async void Detect(object? sender, RoutedEventArgs e)
     {
-        var tools = Read();
+        Tools tools = ReadTools();
         Versions.Text = "正在检测…";
         Versions.Text = await Task.Run(tools.Versions);
     }
@@ -48,10 +59,13 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            var tools = Read();
+            Tools tools = ReadTools();
             tools.Save();
             Close(tools);
         }
-        catch (Exception ex) { Versions.Text = ex.Message; }
+        catch (Exception ex)
+        {
+            Versions.Text = ex.Message;
+        }
     }
 }
