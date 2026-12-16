@@ -71,7 +71,19 @@ internal sealed class MainForm : Form
             english.Checked = _tools.Language == "en";
         };
 
-        Menu = new MenuBar { Items = { repositories, branchesMenu, tools, language } };
+        var about = new ButtonMenuItem((_, _) => ShowAbout());
+        Menu = new MenuBar
+        {
+            Items = { repositories, branchesMenu, tools, language },
+            AboutItem = about
+        };
+        _language.Changed += () => about.Text = Translate("About GitSubstation", "关于 GitSubstation");
+        if (!OperatingSystem.IsMacOS())
+        {
+            var help = Menu.HelpMenu;
+            _language.Changed += () => help.Text = Translate("Help", "帮助");
+        }
+
         ToolBar = new ToolBar { TextAlign = ToolBarTextAlign.Right };
         AddCommand(repositories, "New", ("New", "新建"), ("New Repository", "新建仓库"),
             (_, _) => NewRepository());
@@ -217,6 +229,35 @@ internal sealed class MainForm : Form
 
     private Label LabelFor(string english, string? chinese = null) =>
         _language.Caption(new Label { Width = 48, VerticalAlignment = VerticalAlignment.Center }, english, chinese ?? english);
+
+    private void ShowAbout()
+    {
+        int gap = (int)Math.Round(8 * LogicalPixelSize);
+        string? version = typeof(MainForm).Assembly.GetName().Version?.ToString(3);
+        string description = Translate("Configure git-svn branch mappings and export setup scripts.",
+            "配置 git-svn 分支映射，导出配置脚本。");
+        var close = new Button { Text = Translate("OK", "确定") };
+        using var dialog = new Dialog
+        {
+            Title = Translate("About GitSubstation", "关于 GitSubstation"),
+            Padding = new Padding(gap * 2),
+            DefaultButton = close,
+            AbortButton = close,
+            Content = new StackLayout
+            {
+                Spacing = gap,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Items =
+                {
+                    new Label { Text = $"GitSubstation  {version}", Font = SystemFonts.Bold() },
+                    new Label { Text = description, Wrap = WrapMode.None },
+                    TableLayout.Horizontal(gap, null, close)
+                }
+            }
+        };
+        close.Click += (_, _) => dialog.Close();
+        dialog.ShowModal(this);
+    }
 
     private void ChangeLanguage(string language)
     {
