@@ -2,12 +2,18 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GitSubstation.Core;
+using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
-public partial class BranchLine : UserControl
+public partial class BranchLine : UserControl, IBranchRow
 {
     public Branch? Original { get; }
+
+    string IBranchRow.LocalName { get => MainWindow.Value(Local); set => Local.Text = value; }
+    string IBranchRow.SvnPath { get => MainWindow.Value(SvnBranch); set => SvnBranch.Text = value; }
+    string IBranchRow.TrackingRef { get => MainWindow.Value(Tracking); set => Tracking.Text = value; }
+    string IBranchRow.GitName { get => MainWindow.Value(Upstream); set => Upstream.Text = value; }
 
     public BranchLine() => InitializeComponent();
 
@@ -230,30 +236,6 @@ public partial class MainWindow : Window
 
     private async void AddGit(object? sender, RoutedEventArgs e) => await PickBranchesAsync(isSvn: false);
 
-    private static string GetSvnBranchName(string url, string path)
-    {
-        string name = (path == "." ? url : path).TrimEnd('/').Split('/').Last();
-        if (path.StartsWith("../", StringComparison.Ordinal) && url.EndsWith("/" + name, StringComparison.Ordinal))
-        {
-            // A sibling such as ../team/Orbit shares the project's directory name.
-            return path.Split('/').First(part => part != "..");
-        }
-
-        return name;
-    }
-
-    private static string GetAvailableName(string name, IEnumerable<string> usedNames)
-    {
-        string candidate = name;
-        int suffix = 2;
-        while (usedNames.Contains(candidate))
-        {
-            candidate = $"{name}-{suffix++}";
-        }
-
-        return candidate;
-    }
-
     private async Task PickBranchesAsync(bool isSvn, BranchLine? target = null)
     {
         string url = isSvn ? Svn.Url : Git.Url;
@@ -274,131 +256,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (isSvn)
-        {
-            BranchLine? reservedLine = null;
-            if (_repository == null && FromGit.IsChecked != true && currentPath == "")
-            {
-                reservedLine = activeLine;
-            }
-
-            ApplySvnSelection(url, selected, target, reservedLine);
-        }
-        else
-        {
-            foreach (string branchName in selected)
-            {
-                BranchLine? match = target ?? Lines.FirstOrDefault(row => Value(row.Local) == branchName);
-                BranchLine line = GetOrCreateLine(match, branchName);
-                line.Upstream.Text = branchName;
-            }
-        }
-    }
-
-    private void ApplySvnSelection(string url, string[] selected, BranchLine? target, BranchLine? reservedLine)
-    {
-        // Reserve the prefilled local branch even if another SVN branch was selected first.
-        string? defaultPath = selected.MinBy(DefaultBranchPriority);
-        foreach (string path in selected)
-        {
-            string branchName = GetSvnBranchName(url, path);
-            string localName = branchName.Equals("trunk", StringComparison.OrdinalIgnoreCase) ? "main" : branchName;
-
-            BranchLine? match = target ?? Lines.FirstOrDefault(row => Value(row.SvnBranch) == path);
-            if (match == null && path == defaultPath)
-            {
-                match = reservedLine;
-            }
-
-            match ??= Lines.FirstOrDefault(row =>
-                row != reservedLine && Value(row.Local) == localName && Value(row.SvnBranch) == "");
-
-            BranchLine line = GetOrCreateLine(match, localName);
-            SetSvnBranch(line, url, path, branchName);
-        }
-    }
-
-    private static int DefaultBranchPriority(string path)
-    {
-        if (path == ".")
-        {
-            return 0;
-        }
-
-        return path.Split('/').Last().ToLowerInvariant() switch
-        {
-            "trunk" => 1,
-            "main" => 2,
-            _ => 3
-        };
-    }
-
-    private BranchLine GetOrCreateLine(BranchLine? line, string localName)
-    {
-        if (line == null)
-        {
-            localName = GetAvailableName(localName, Lines.Select(row => Value(row.Local)));
-            line = Lines.FirstOrDefault(row => Value(row.Local) == "") ?? AddLine();
-        }
-
-        if (Value(line.Local) == "")
-        {
-            line.Local.Text = localName;
-        }
-
-        return line;
-    }
-
-    private void SetSvnBranch(BranchLine line, string url, string path, string branchName)
-    {
-        string tracking = Value(line.Tracking);
-        string previousPath = Value(line.SvnBranch);
-        bool usedDefaultRef = line.Original == null && previousPath != "" &&
-            tracking == "svn/" + GetSvnBranchName(url, previousPath);
-
-        if (tracking == "" || usedDefaultRef)
-        {
-            IEnumerable<string> otherRefs = Lines.Where(other => other != line)
-                .Select(other => Value(other.Tracking));
-            line.Tracking.Text = GetAvailableName("svn/" + branchName, otherRefs);
-        }
-
-        line.SvnBranch.Text = path;
-    }
-
-    private Branch ReadBranch(BranchLine line)
-    {
-        string local = Value(line.Local);
-        string path = Value(line.SvnBranch);
-        string tracking = Value(line.Tracking);
-        string upstream = Value(line.Upstream);
-
-        // The form edits only the first remote of each kind. Preserve mappings to other remotes.
-        Remote? svnRemote = line.Original?.Svn?.Remote;
-        if (svnRemote == null || svnRemote == _repository?.SvnRemotes.FirstOrDefault())
-        {
-            svnRemote = Svn;
-        }
-
-        Remote? gitRemote = line.Original?.Git?.Remote;
-        if (gitRemote == null || gitRemote == _repository?.GitRemotes.FirstOrDefault())
-        {
-            gitRemote = Git;
-        }
-
-        SvnBranch? svnBranch = null;
-        if (path != "")
-        {
-            if (tracking == "")
-            {
-                tracking = "svn/" + GetSvnBranchName(svnRemote.Url, path);
-            }
-
-            svnBranch = new SvnBranch(svnRemote, path == "." ? "" : path, tracking);
-        }
-
-        GitBranch? gitBranch = upstream == "" ? null : new GitBranch(gitRemote, upstream);
-        return new Branch(local, svnBranch, gitBranch);
+        var mappings = new BranchMappings(Lines, () => AddLine());
+        mappings.Apply(url, isSvn, selected, target, activeLine, _repository == null && !CreateFromGit);
     }
 
     private async Task RunWithStatusAsync(Func<Task> action)
@@ -427,7 +286,7 @@ public partial class MainWindow : Window
     private async Task ConfigureRepositoryAsync()
     {
         string path = Value(Location);
-        Branch[] branches = Lines.Select(ReadBranch).ToArray();
+        Branch[] branches = Lines.Select(row => BranchMappings.ReadBranch(row, Svn, Git, _repository)).ToArray();
         string primary = PrimaryBranch;
         bool fromGit = CreateFromGit;
         IProgress<string> progress = new Progress<string>(name => Report("正在执行 " + name));
@@ -463,7 +322,7 @@ public partial class MainWindow : Window
 
     private async void Export(object? sender, RoutedEventArgs e)
     {
-        Branch[] branches = Lines.Select(ReadBranch).ToArray();
+        Branch[] branches = Lines.Select(row => BranchMappings.ReadBranch(row, Svn, Git, _repository)).ToArray();
         var dialog = new ExportWindow(_tools, _repository, Value(Location), branches, PrimaryBranch, CreateFromGit);
         string? file = await dialog.ShowDialog<string?>(this);
         if (file != null)
