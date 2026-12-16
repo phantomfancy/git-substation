@@ -1,20 +1,23 @@
 using Eto.Drawing;
 using Eto.Forms;
 using GitSubstation.Core;
+using static GitSubstation.EtoGui.UiLanguage;
 
 namespace GitSubstation.EtoGui;
 
 internal sealed class SettingsDialog : Dialog<Tools?>
 {
+    private readonly Tools _tools;
     private readonly TextBox _git = new() { PlaceholderText = "git" };
     private readonly TextBox _svn = new() { PlaceholderText = "svn" };
-    private readonly TextBox _gitSvn = new() { PlaceholderText = "自动使用 git svn" };
+    private readonly TextBox _gitSvn = new() { PlaceholderText = Translate("Use git svn", "自动使用 git svn") };
     private readonly DropDown _format = new();
     private readonly Label _versions = new();
 
     public SettingsDialog(Tools tools)
     {
-        Title = "工具配置";
+        _tools = tools;
+        Title = Translate("Tool Settings", "工具配置");
         Resizable = true;
         AutoSize = false;
         Size = new Size(640, 300);
@@ -26,8 +29,8 @@ internal sealed class SettingsDialog : Dialog<Tools?>
         _gitSvn.Text = tools.GitSvn;
         _format.DataStore = new[] { "ps1", "bat", "sh" };
         _format.SelectedValue = tools.ScriptFormat;
-        var detect = new Button { Text = "检测工具" };
-        var save = new Button { Text = "保存" };
+        var detect = new Button { Text = Translate("Check Tools", "检测工具") };
+        var save = new Button { Text = Translate("Save", "保存") };
         Content = new StackLayout
         {
             Spacing = gap,
@@ -44,7 +47,7 @@ internal sealed class SettingsDialog : Dialog<Tools?>
                         PathRow("git-svn", _gitSvn)
                     }
                 },
-                TableLayout.Horizontal(gap, LabelFor("脚本格式"), _format, null),
+                TableLayout.Horizontal(gap, LabelFor(Translate("Script format", "脚本格式")), _format, null),
                 new StackLayoutItem(_versions, true),
                 TableLayout.Horizontal(gap, detect, null, save)
             }
@@ -67,11 +70,11 @@ internal sealed class SettingsDialog : Dialog<Tools?>
     }
 
     private static Label LabelFor(string text) =>
-        new() { Text = text, Width = 64, VerticalAlignment = VerticalAlignment.Center };
+        new() { Text = text, Width = 84, VerticalAlignment = VerticalAlignment.Center };
 
     private TableRow PathRow(string name, TextBox path)
     {
-        var browse = new Button { Text = "浏览…" };
+        var browse = new Button { Text = Translate("Browse…", "浏览…") };
         browse.Click += (_, _) =>
         {
             using var dialog = new OpenFileDialog();
@@ -85,7 +88,7 @@ internal sealed class SettingsDialog : Dialog<Tools?>
         return new TableRow(LabelFor(name), new TableCell(path, true), browse);
     }
 
-    private Tools ReadTools() => new()
+    private Tools ReadTools() => _tools with
     {
         Git = string.IsNullOrWhiteSpace(_git.Text) ? "git" : _git.Text.Trim(),
         Svn = string.IsNullOrWhiteSpace(_svn.Text) ? "svn" : _svn.Text.Trim(),
@@ -96,7 +99,7 @@ internal sealed class SettingsDialog : Dialog<Tools?>
     private async Task DetectAsync()
     {
         Tools tools = ReadTools();
-        _versions.Text = "正在检测…";
+        _versions.Text = Translate("Checking tools…", "正在检测…");
         string result = await Task.Run(tools.Versions);
         if (!IsDisposed)
         {

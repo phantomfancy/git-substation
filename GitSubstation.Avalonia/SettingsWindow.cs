@@ -8,9 +8,12 @@ namespace GitSubstation.Avalonia;
 
 public partial class SettingsWindow : Window
 {
+    private readonly Tools _tools;
+
     public SettingsWindow(Tools tools)
     {
         InitializeComponent();
+        _tools = tools;
         Git.Text = tools.Git;
         Svn.Text = tools.Svn;
         GitSvnPath.Text = tools.GitSvn;
@@ -19,7 +22,7 @@ public partial class SettingsWindow : Window
         Opened += (_, _) => Detect(this, new RoutedEventArgs());
     }
 
-    private Tools ReadTools() => new()
+    private Tools ReadTools() => _tools with
     {
         Git = Value(Git) == "" ? "git" : Value(Git),
         Svn = Value(Svn) == "" ? "svn" : Value(Svn),

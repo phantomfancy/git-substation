@@ -16,6 +16,7 @@ public sealed record Tools
     public string Svn { get; init; } = "svn";
     public string GitSvn { get; init; } = "";
     public string ScriptFormat { get; init; } = OperatingSystem.IsWindows() ? "ps1" : "sh";
+    public string Language { get; init; } = "zh";
 
     public static string FileName => Path.Combine(AppContext.BaseDirectory, "settings.toml");
 

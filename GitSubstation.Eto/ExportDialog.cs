@@ -1,18 +1,23 @@
 using Eto.Drawing;
 using Eto.Forms;
 using GitSubstation.Core;
+using static GitSubstation.EtoGui.UiLanguage;
 
 namespace GitSubstation.EtoGui;
 
 internal sealed class ExportDialog : Dialog<string?>
 {
     private readonly DropDown _format = new();
-    private readonly CheckBox _portable = new() { Text = "从 PATH 查找工具" };
-    private readonly CheckBox _rebuild = new() { Text = "换机重建" };
-    private readonly TextBox _destination = new() { PlaceholderText = "新仓库路径", Visible = false };
+    private readonly CheckBox _portable = new() { Text = Translate("Use PATH", "从 PATH 查找工具") };
+    private readonly CheckBox _rebuild = new() { Text = Translate("Rebuild on another PC", "换机重建") };
+    private readonly TextBox _destination = new()
+    {
+        PlaceholderText = Translate("New repository path", "新仓库路径"),
+        Visible = false
+    };
     private readonly TextArea _preview = new() { ReadOnly = true, Wrap = false, Font = Fonts.Monospace(11) };
     private readonly Label _status = new();
-    private readonly Button _save = new() { Text = "保存…", Enabled = false };
+    private readonly Button _save = new() { Text = Translate("Save…", "保存…"), Enabled = false };
     private readonly List<CheckBox> _branches = [];
     // Eto normalizes line endings in TextArea. Save the original script.
     private string _script = "";
@@ -20,7 +25,7 @@ internal sealed class ExportDialog : Dialog<string?>
 
     public ExportDialog(Tools tools, Repository? repository, string path, Branch[] branches, string primary, bool fromGit)
     {
-        Title = "导出脚本";
+        Title = Translate("Export Script", "导出脚本");
         Resizable = true;
         AutoSize = false;
         Size = new Size(780, 460);
@@ -31,7 +36,7 @@ internal sealed class ExportDialog : Dialog<string?>
         _format.SelectedValue = tools.ScriptFormat;
         _destination.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
 
-        var generate = new Button { Text = "生成预览" };
+        var generate = new Button { Text = Translate("Preview", "生成预览") };
         var layout = new StackLayout { Spacing = gap, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         _rebuild.Visible = repository != null;
         layout.Items.Add(TableLayout.Horizontal(gap * 2, _format, _portable, _rebuild, null, generate));
@@ -72,7 +77,7 @@ internal sealed class ExportDialog : Dialog<string?>
             string first = rebuild && !selected.Any(branch => branch.Local == primary)
                 ? selected.FirstOrDefault()?.Local ?? "" : primary;
             Content.Enabled = false;
-            _status.Text = "正在生成…";
+            _status.Text = Translate("Generating…", "正在生成…");
             _save.Enabled = false;
             try
             {

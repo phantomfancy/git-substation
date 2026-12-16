@@ -46,12 +46,12 @@ internal sealed class BranchLine : IBranchRow
         View = Row(gap, Primary, Local, SvnBranch, PickSvn, _tracking, _upstream, PickGit, Remove);
     }
 
-    public static TableLayout Header(int gap) => Row(gap,
-        new Label { Text = "默认", Width = PrimaryWidth },
-        new Label { Text = "本地分支" },
-        new Label { Text = "SVN 分支" }, new Label { Width = ButtonWidth },
-        new Label { Text = "SVN 引用" },
-        new Label { Text = "Git 分支" }, new Label { Width = ButtonWidth },
+    public static TableLayout Header(int gap, UiLanguage language) => Row(gap,
+        language.Caption(new Label { Width = PrimaryWidth }, "Default", "默认"),
+        language.Caption(new Label(), "Local branch", "本地分支"),
+        language.Caption(new Label(), "SVN branch", "SVN 分支"), new Label { Width = ButtonWidth },
+        language.Caption(new Label(), "SVN ref", "SVN 引用"),
+        language.Caption(new Label(), "Git branch", "Git 分支"), new Label { Width = ButtonWidth },
         new Label { Width = ButtonWidth });
 
     private static TableLayout Row(int gap, Control primary, Control local, Control svn, Control pickSvn,
