@@ -1,9 +1,9 @@
 using System.Globalization;
 using GitSubstation.Core;
 
-CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 Environment.SetEnvironmentVariable("LANGUAGE", "en");
-Environment.SetEnvironmentVariable("LC_ALL", "C.UTF-8");
+Environment.SetEnvironmentVariable("LC_ALL", OperatingSystem.IsMacOS() ? "en_US.UTF-8" : "C.UTF-8");
 
 const string Help = """
 gssn tools [--git-path FILE] [--svn-path FILE] [--git-svn-path FILE] [--format ps1|bat|sh]

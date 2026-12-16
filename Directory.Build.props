@@ -6,14 +6,16 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Avalonia' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli'">
-    <Platforms>AnyCPU;win-x64;win-arm64;win-x86;linux-x64;linux-arm64;osx-x64;osx-arm64</Platforms>
+    <Platforms>AnyCPU;win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</Platforms>
     <RuntimeIdentifier Condition="'$(Platform)' != '' And '$(Platform)' != 'AnyCPU'">$(Platform)</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
-    <!-- NativeAOT can target another architecture on the same OS. -->
-    <PublishAot Condition="$(RuntimeIdentifier.Split('-')[0]) == $(NETCoreSdkRuntimeIdentifier.Split('-')[0])">true</PublishAot>
-    <BaseOutputPath Condition="'$(PublishAot)' != 'true'">$(MSBuildThisFileDirectory)bin/</BaseOutputPath>
+    <CrossOS Condition="$(RuntimeIdentifier.Split('-')[0]) != $(NETCoreSdkRuntimeIdentifier.Split('-')[0])">true</CrossOS>
+    <PublishAot>true</PublishAot>
     <AppendRuntimeIdentifierToOutputPath Condition="'$(Platform)' == '$(RuntimeIdentifier)'">false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1"
+          Condition="'$(MSBuildProjectName)' == 'GitSubstation.Cli' And '$(CrossOS)' == 'true'" />
 
   <PropertyGroup Condition="'$(PublishAot)' == 'true'">
     <!-- Only the native output belongs in bin. -->
@@ -21,6 +23,9 @@
     <SelfContained>true</SelfContained>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'GitSubstation.Cli'">true</InvariantGlobalization>
+    <!-- SVN supplies the XML on stdout. Only the external svn client needs network access. -->
+    <XmlResolverIsNetworkingEnabledByDefault>false</XmlResolverIsNetworkingEnabledByDefault>
     <PublishReferencesSymbols>false</PublishReferencesSymbols>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
