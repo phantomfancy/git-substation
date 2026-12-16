@@ -6,13 +6,13 @@
     </ItemGroup>
   </Target>
 
-  <PropertyGroup Condition="'$(PublishAot)' == 'true' And '$(OutputType)' != 'Library'">
+  <PropertyGroup Condition="'$(PortableApp)' == 'true'">
     <PublishDir>$(MSBuildThisFileDirectory)bin/$(Configuration)/$(RuntimeIdentifier)/</PublishDir>
     <RunCommand>$(PublishDir)$(AssemblyName)</RunCommand>
     <RunCommand Condition="$(RuntimeIdentifier.StartsWith('win-'))">$(RunCommand).exe</RunCommand>
   </PropertyGroup>
 
-  <Target Name="CheckTargetArchitecture" BeforeTargets="PrepareForBuild" Condition="'$(PublishAot)' == 'true' And '$(OutputType)' != 'Library'">
+  <Target Name="CheckTargetArchitecture" BeforeTargets="PrepareForBuild" Condition="'$(PortableApp)' == 'true'">
     <Error Condition="!$(RuntimeIdentifier.EndsWith('-x64')) And !$(RuntimeIdentifier.EndsWith('-arm64'))"
            Text="GitSubstation supports only x64 and ARM64. Target: $(RuntimeIdentifier)." />
   </Target>
@@ -24,10 +24,10 @@
     <LinkerArg Include="/IGNORE:4217" />
   </ItemGroup>
 
-  <!-- Cross-OS solution builds publish the CLI. Avalonia needs the target OS's native SDK. -->
+  <!-- Avalonia needs the target OS's native SDK. -->
   <Target Name="BuildPortable" AfterTargets="Build"
-          Condition="'$(PublishAot)' == 'true' And '$(OutputType)' != 'Library' And
+          Condition="'$(PortableApp)' == 'true' And
                      '$(DesignTimeBuild)' != 'true' And '$(_IsPublishing)' != 'true' And
-                     ('$(CrossOS)' != 'true' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli')"
+                     ('$(CrossOS)' != 'true' Or '$(MSBuildProjectName)' != 'GitSubstation.Avalonia')"
           DependsOnTargets="Publish" />
 </Project>

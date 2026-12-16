@@ -5,12 +5,16 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Avalonia' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'GitSubstation.Avalonia' Or '$(MSBuildProjectName)' == 'GitSubstation.Cli' Or '$(MSBuildProjectName)' == 'GitSubstation.Eto'">
+    <PortableApp>true</PortableApp>
+    <BaseOutputPath>obj/managed/</BaseOutputPath>
+    <PublishReferencesSymbols>false</PublishReferencesSymbols>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <Platforms>AnyCPU;win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</Platforms>
     <RuntimeIdentifier Condition="'$(Platform)' != '' And '$(Platform)' != 'AnyCPU'">$(Platform)</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
     <CrossOS Condition="$(RuntimeIdentifier.Split('-')[0]) != $(NETCoreSdkRuntimeIdentifier.Split('-')[0])">true</CrossOS>
-    <PublishAot>true</PublishAot>
+    <PublishAot Condition="'$(MSBuildProjectName)' != 'GitSubstation.Eto'">true</PublishAot>
     <AppendRuntimeIdentifierToOutputPath Condition="'$(Platform)' == '$(RuntimeIdentifier)'">false</AppendRuntimeIdentifierToOutputPath>
   </PropertyGroup>
 
@@ -18,15 +22,11 @@
           Condition="'$(MSBuildProjectName)' == 'GitSubstation.Cli' And '$(CrossOS)' == 'true'" />
 
   <PropertyGroup Condition="'$(PublishAot)' == 'true'">
-    <!-- Only the native output belongs in bin. -->
-    <BaseOutputPath>obj/managed/</BaseOutputPath>
     <SelfContained>true</SelfContained>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <OptimizationPreference>Size</OptimizationPreference>
     <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'GitSubstation.Cli'">true</InvariantGlobalization>
     <!-- SVN supplies the XML on stdout. Only the external svn client needs network access. -->
     <XmlResolverIsNetworkingEnabledByDefault>false</XmlResolverIsNetworkingEnabledByDefault>
-    <PublishReferencesSymbols>false</PublishReferencesSymbols>
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 </Project>

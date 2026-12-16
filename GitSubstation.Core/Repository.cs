@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -86,7 +87,9 @@ public sealed partial class GitSvnConfigurator(Tools tools)
             url = Regex.Replace(url, "^file:///([A-Za-z])/", "file:///$1:/");
         }
 
-        return new Command(tools.Svn, [.. args, "--non-interactive", "--", EncodedUrl(url)]);
+        // Windows svn writes UTF-8 XML to stdout but uses the system code page for diagnostics.
+        Encoding? errorEncoding = OperatingSystem.IsWindows() ? Encoding.GetEncoding(0) : null;
+        return new Command(tools.Svn, [.. args, "--non-interactive", "--", EncodedUrl(url)], errorEncoding);
     }
 
     public SvnBranchInfo[] ListSvnBranches(string projectUrl)

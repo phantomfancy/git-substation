@@ -120,7 +120,7 @@ public sealed record Tools
     }
 }
 
-internal record Command(string Program, string[] Args)
+internal record Command(string Program, string[] Args, Encoding? ErrorEncoding = null)
 {
     public string File { get; } = Tools.ExecutablePath(Program);
 
@@ -134,7 +134,7 @@ internal record Command(string Program, string[] Args)
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            StandardErrorEncoding = ErrorEncoding ?? Encoding.UTF8
         };
         foreach (string arg in Args)
         {

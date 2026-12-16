@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -54,6 +55,29 @@ public sealed partial class OrbitTests : IDisposable
             """);
         Assert.Equal(new[] { new SvnBranchInfo(".", 8), new SvnBranchInfo("../Preview", 10) },
             GitSvnConfigurator.ReadBranchHistory(log, "/branch", "Orbit").ToArray());
+    }
+
+    [Fact]
+    public void SvnDiagnosticsPreserveChinesePaths()
+    {
+        // The Windows Eto host enables the system code page for svn diagnostics.
+        if (OperatingSystem.IsWindows())
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
+
+        string root = CreateProject("主线");
+        var core = new GitSvnConfigurator(new Tools());
+        Assert.Equal(".", Assert.Single(core.ListSvnBranches(root + "/主线")).Path);
+
+        const string missing = "未知分支";
+        var error = Assert.Throws<InvalidOperationException>(() => core.ListSvnBranches(root + "/" + missing));
+        Assert.DoesNotContain('\uFFFD', error.Message);
+        Encoding encoding = Encoding.GetEncoding(0);
+        if (encoding.GetString(encoding.GetBytes(missing)) == missing)
+        {
+            Assert.Contains(missing, error.Message);
+        }
     }
 
     [AvaloniaFact]
