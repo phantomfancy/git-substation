@@ -38,7 +38,7 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         ClientSize = new Size(820, 400);
-        MinimumSize = new Size(720, 384);
+        MinimumSize = new Size(720, 400);
         int gap = (int)Math.Round(8 * LogicalPixelSize);
         Padding = new Padding(gap * 2, gap + gap / 2);
         _rows.Spacing = gap;
@@ -128,14 +128,16 @@ internal sealed class MainForm : Form
         };
         var branches = new GroupBox
         {
-            Text = "分支映射",
-            Padding = new Padding(gap, gap / 2, gap, gap),
+            Padding = new Padding(gap, 0, gap, gap),
             Content = new StackLayout
             {
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Spacing = gap,
+                Spacing = gap / 2,
                 Items =
                 {
+                    TableLayout.Horizontal(gap,
+                        new Label { Text = "分支映射", VerticalAlignment = VerticalAlignment.Center },
+                        new Button { Text = "＋ 添加分支", Command = add }, null),
                     header,
                     new StackLayoutItem(scroll, true)
                 }
