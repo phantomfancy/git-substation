@@ -12,10 +12,13 @@ internal sealed class BranchLine : IBranchRow
 
     public Branch? Original { get; }
     public RadioButton Primary { get; }
-    public TextBox Local { get; } = new();
-    public TextBox SvnBranch { get; } = new();
-    private readonly TextBox _tracking = new();
-    private readonly TextBox _upstream = new();
+
+    // Let the table shrink the text columns when the scrollbar appears.
+    public TextBox Local { get; } = new() { Width = 0 };
+    public TextBox SvnBranch { get; } = new() { Width = 0 };
+    private readonly TextBox _tracking = new() { Width = 0 };
+    private readonly TextBox _upstream = new() { Width = 0 };
+
     public Button PickSvn { get; } = new() { Text = "…", Width = ButtonWidth };
     public Button PickGit { get; } = new() { Text = "…", Width = ButtonWidth };
     public Button Remove { get; } = new() { Text = "×", Width = ButtonWidth };

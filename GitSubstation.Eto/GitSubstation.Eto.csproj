@@ -8,6 +8,7 @@
     <MacBuildBundle>false</MacBuildBundle>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Icons/*.png" />
     <ProjectReference Include="../GitSubstation.Core/GitSubstation.Core.csproj" />
     <Compile Include="../GitSubstation.Avalonia/BranchMappings.cs" Link="BranchMappings.cs" />
     <PackageReference Include="Eto.Platform.Windows" Version="2.13.0" Condition="$(RuntimeIdentifier.StartsWith('win-'))" />

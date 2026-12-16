@@ -18,8 +18,9 @@ internal sealed class MainForm : Form
     private readonly TextBox _svnUrl = new();
     private readonly TextBox _gitUrl = new();
     private readonly TextBox _location = new();
-    private readonly Button _browse = new() { Text = "浏览…" };
-    private readonly Button _history = new() { Text = "从历史填入", Visible = false };
+    private readonly Command _browse;
+    private readonly Command _history;
+    private readonly Command _remove;
     private readonly Label _status = new()
     {
         VerticalAlignment = VerticalAlignment.Center,
@@ -37,48 +38,88 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         ClientSize = new Size(820, 400);
-        MinimumSize = new Size(720, 350);
+        MinimumSize = new Size(720, 384);
         int gap = (int)Math.Round(8 * LogicalPixelSize);
         Padding = new Padding(gap * 2, gap + gap / 2);
         _rows.Spacing = gap;
 
-        var create = new Button { Text = "新建" };
-        var open = new Button { Text = "打开…" };
-        var settings = new Button { Text = "工具配置" };
-        var querySvn = new Button { Text = "查询分支" };
-        var queryGit = new Button { Text = "选择分支" };
-        var add = new Button { Text = "＋ 添加分支" };
-        var export = new Button { Text = "导出脚本…" };
-        var run = new Button { Text = "直接执行" };
+        var scroll = new Scrollable
+        {
+            Border = BorderType.None,
+            ExpandContentHeight = false,
+            Content = _rows
+        };
+
+        var create = CreateCommand("New", "新建", "新建仓库", (_, _) => NewRepository());
+        var open = CreateCommand("Open", "打开", "打开仓库…", async (_, _) =>
+        {
+            string? path = PickFolder();
+            if (path != null)
+            {
+                await RunAsync(() => OpenAsync(path));
+            }
+        });
+        _browse = CreateCommand("Browse", "目录", "选择本地目录…", (_, _) => _location.Text = PickFolder() ?? _location.Text);
+        var querySvn = CreateCommand("Svn", "SVN 分支", "查询 SVN 分支…", (_, _) => PickBranches(true));
+        var queryGit = CreateCommand("Git", "Git 分支", "选择 Git 分支…", (_, _) => PickBranches(false));
+        _history = CreateCommand("History", "历史", "从历史填入", (_, _) => FillHistory());
+        var add = CreateCommand("Add", "添加分支", "添加分支", (_, _) =>
+        {
+            AddLine().Local.Focus();
+            scroll.ScrollPosition = new Point(0, scroll.ScrollSize.Height);
+        });
+        _remove = CreateCommand("Remove", "移除映射", "移除分支映射…", (_, _) => ChooseLineToRemove());
+        var export = CreateCommand("Export", "导出", "导出脚本…", (_, _) => Export());
+        var run = CreateCommand("Run", "执行", "直接执行", async (_, _) => await RunAsync(ConfigureAsync));
+        var settings = CreateCommand("Settings", "设置", "工具配置…", (_, _) =>
+        {
+            using var dialog = new SettingsDialog(_tools);
+            _tools = dialog.ShowModal(this) ?? _tools;
+        });
+
+        Menu = new MenuBar
+        {
+            Items =
+            {
+                new ButtonMenuItem { Text = "仓库", Items = { create, open, _browse } },
+                new ButtonMenuItem
+                {
+                    Text = "分支",
+                    Items = { querySvn, queryGit, _history, new SeparatorMenuItem(), add, _remove }
+                },
+                new ButtonMenuItem { Text = "工具", Items = { export, run, new SeparatorMenuItem(), settings } }
+            }
+        };
+        ToolBar = new ToolBar
+        {
+            TextAlign = ToolBarTextAlign.Right,
+            Items =
+            {
+                create, open, _browse, new SeparatorToolItem(),
+                querySvn, queryGit, _history, new SeparatorToolItem(),
+                add, _remove, new SeparatorToolItem(),
+                export, run, new SeparatorToolItem(), settings
+            }
+        };
+
         _fromGit = new RadioButton(_fromSvn) { Text = "Git 远端" };
-        _source = TableLayout.Horizontal(gap, LabelFor("来源"), _fromSvn, _fromGit);
-        _source.Padding = new Padding(gap * 2, 0, 0, 0);
-        var toolbar = TableLayout.Horizontal(gap, create, open, _source, null, settings);
+        _source = TableLayout.Horizontal(gap, LabelFor("来源"), _fromSvn, _fromGit, null);
 
         var repository = new TableLayout
         {
             Spacing = new Size(gap, gap),
             Rows =
             {
-                new TableRow(LabelFor("SVN"), _svnName, new TableCell(_svnUrl, true), querySvn),
-                new TableRow(LabelFor("Git"), _gitName, _gitUrl, queryGit)
+                new TableRow(LabelFor("SVN"), _svnName, new TableCell(_svnUrl, true),
+                    new Button { Text = "查询分支", Command = querySvn }),
+                new TableRow(LabelFor("Git"), _gitName, _gitUrl,
+                    new Button { Text = "选择分支", Command = queryGit })
             }
         };
-        var local = TableLayout.Horizontal(gap, LabelFor("本地"), new TableCell(_location, true), _browse);
+        var local = TableLayout.Horizontal(gap, LabelFor("本地"), new TableCell(_location, true),
+            new Button { Text = "浏览…", Command = _browse });
 
         var header = BranchLine.Header(gap);
-        var scroll = new Scrollable
-        {
-            Border = BorderType.None,
-            ExpandContentHeight = false,
-            // Let the viewport set the width even when a text box contains a long branch name.
-            Content = new StackLayout
-            {
-                Width = 0,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Items = { _rows }
-            }
-        };
         // Match the column widths when a vertical scrollbar takes up part of the viewport.
         _rows.SizeChanged += (_, _) =>
         {
@@ -106,41 +147,17 @@ internal sealed class MainForm : Form
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Items =
             {
-                toolbar,
+                _source,
                 repository,
                 local,
                 new StackLayoutItem(branches, true),
-                TableLayout.Horizontal(gap, add, _history, new TableCell(_status, true), export, run)
+                TableLayout.Horizontal(gap, new TableCell(_status, true),
+                    new Button { Text = "导出脚本…", Command = export },
+                    new Button { Text = "直接执行", Command = run })
             }
         };
 
-        create.Click += (_, _) => NewRepository();
-        open.Click += async (_, _) =>
-        {
-            string? path = PickFolder();
-            if (path != null)
-            {
-                await RunAsync(() => OpenAsync(path));
-            }
-        };
-        settings.Click += (_, _) =>
-        {
-            using var dialog = new SettingsDialog(_tools);
-            _tools = dialog.ShowModal(this) ?? _tools;
-        };
-        _browse.Click += (_, _) => _location.Text = PickFolder() ?? _location.Text;
         _fromGit.CheckedChanged += (_, _) => SourceChanged();
-        querySvn.Click += (_, _) => PickBranches(true);
-        queryGit.Click += (_, _) => PickBranches(false);
-        add.Click += (_, _) =>
-        {
-            AddLine().Local.Focus();
-            scroll.ScrollPosition = new Point(0, scroll.ScrollSize.Height);
-        };
-        _history.Click += (_, _) => FillHistory();
-        export.Click += (_, _) => Export();
-        run.Click += async (_, _) => await RunAsync(ConfigureAsync);
-
         NewRepository();
         try
         {
@@ -151,6 +168,15 @@ internal sealed class MainForm : Form
             Report(ex.Message);
         }
     }
+
+    private static Command CreateCommand(string icon, string text, string title, EventHandler<EventArgs> execute) =>
+        new(execute)
+        {
+            MenuText = title,
+            ToolBarText = text,
+            ToolTip = title,
+            Image = Bitmap.FromResource($"GitSubstation.Eto.Icons.{icon}.png", typeof(MainForm)).WithSize(16, 16)
+        };
 
     private static Label LabelFor(string text) =>
         new() { Text = text, Width = 42, VerticalAlignment = VerticalAlignment.Center };
@@ -173,14 +199,13 @@ internal sealed class MainForm : Form
         Title = "GitSubstation · 新建仓库";
         _repository = null;
         _location.ReadOnly = false;
-        _browse.Enabled = true;
-        _history.Visible = false;
         _source.Visible = true;
         _fromSvn.Checked = true;
         _svnName.Text = "svn";
         _gitName.Text = "origin";
         _svnUrl.Text = _gitUrl.Text = "";
         ClearTarget();
+        SetControlsEnabled(true);
         Report("");
     }
 
@@ -212,10 +237,8 @@ internal sealed class MainForm : Form
         _repository = repo;
         Title = "GitSubstation · " + Path.GetFileName(repo.Directory);
         _source.Visible = false;
-        _history.Visible = repo.Candidates.Count > 0;
         _location.Text = repo.Directory;
         _location.ReadOnly = true;
-        _browse.Enabled = false;
         Remote? svn = repo.SvnRemotes.FirstOrDefault();
         Remote? git = repo.GitRemotes.FirstOrDefault();
         _svnName.Text = svn?.Name ?? "svn";
@@ -275,16 +298,42 @@ internal sealed class MainForm : Form
 
         line.PickSvn.Click += (_, _) => PickBranches(true, line);
         line.PickGit.Click += (_, _) => PickBranches(false, line);
-        line.Remove.Click += (_, _) =>
+        line.Remove.Click += (_, _) => RemoveLine(line);
+        if (branch == null)
         {
-            _lines.Remove(line);
-            _rows.Remove(line.View);
-            if (line.Primary.Checked && _lines.Count > 0)
-            {
-                _lines[0].Primary.Checked = true;
-            }
-        };
+            _remove.Enabled = Content.Enabled;
+        }
         return line;
+    }
+
+    private void ChooseLineToRemove()
+    {
+        var menu = new ContextMenu();
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            BranchLine line = _lines[i];
+            if (line.Original != null)
+            {
+                continue;
+            }
+
+            string name = line.LocalName == "" ? line.SvnPath : line.LocalName;
+            var item = new ButtonMenuItem { Text = $"第 {i + 1} 行   {name}" };
+            item.Click += (_, _) => RemoveLine(line);
+            menu.Items.Add(item);
+        }
+        menu.Show(this);
+    }
+
+    private void RemoveLine(BranchLine line)
+    {
+        _lines.Remove(line);
+        _rows.Remove(line.View);
+        if (line.Primary.Checked && _lines.Count > 0)
+        {
+            _lines[0].Primary.Checked = true;
+        }
+        _remove.Enabled = _lines.Any(row => row.Original == null);
     }
 
     private void PickBranches(bool isSvn, BranchLine? target = null)
@@ -320,9 +369,21 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void SetControlsEnabled(bool enabled)
+    {
+        Content.Enabled = enabled;
+        foreach (Command command in ToolBar.Items.Select(item => item.Command).OfType<Command>())
+        {
+            command.Enabled = enabled;
+        }
+        _browse.Enabled = enabled && _repository == null;
+        _history.Enabled = enabled && _repository?.Candidates.Count > 0;
+        _remove.Enabled = enabled && _lines.Any(row => row.Original == null);
+    }
+
     private async Task RunAsync(Func<Task> action)
     {
-        Content.Enabled = false;
+        SetControlsEnabled(false);
         Report("正在读取仓库…");
         try
         {
@@ -334,7 +395,7 @@ internal sealed class MainForm : Form
         }
         finally
         {
-            Content.Enabled = true;
+            SetControlsEnabled(true);
         }
     }
 
