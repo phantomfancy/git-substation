@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../GitSubstation.Core/GitSubstation.Core.csproj" />
+    <ProjectReference Include="../GitSubstation.Desktop/GitSubstation.Desktop.csproj" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="StaticLink.Avalonia" Version="3.119.4.1" PrivateAssets="all" />

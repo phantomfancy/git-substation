@@ -4,14 +4,17 @@ namespace GitSubstation.Core;
 
 public sealed partial class GitSvnConfigurator
 {
-    internal static string Message(string english, string chinese) =>
-        System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english;
-
-    // On an existing repository only the supplied rows are edited.
-    public Setup Configure(string directory, IEnumerable<Branch> rows, string primary,
+    /// <summary>
+    /// 生成配置命令。省略默认分支时，新仓库使用第一条映射，已有仓库保留当前分支。
+    /// 编辑可以只传入需要修改的分支，不影响其他映射。
+    /// </summary>
+    public Setup Configure(string directory, IEnumerable<Branch> rows, string? primary = null,
         bool fromGit = false, Repository? existing = null)
     {
+        // 首次 SVN fetch 会填充当前分支。默认分支排在首位，其余映射保持输入顺序。
+        primary ??= existing?.Current;
         List<Branch> branches = rows.OrderByDescending(branch => branch.Local == primary).ToList();
+        primary ??= branches.FirstOrDefault()?.Local ?? "";
         ValidateSelection(directory, branches, primary, existing);
 
         var setup = new Setup(existing?.Directory ?? directory, existing == null, tools);
@@ -34,17 +37,30 @@ public sealed partial class GitSvnConfigurator
         return setup;
     }
 
+    /// <summary>
+    /// 在新目录重建选中的分支，优先沿用 Git 历史。原默认分支未选中时使用第一条映射。
+    /// 显式指定的 primary 必须在所选分支中，拼写错误时不能静默回退。
+    /// </summary>
+    public Setup Rebuild(string destination, IReadOnlyList<Branch> selected, string current, string? primary = null)
+    {
+        if (primary == null && selected.Any(branch => branch.Local == current))
+        {
+            primary = current;
+        }
+
+        return Configure(destination, selected, primary, fromGit: true);
+    }
+
     private static void ValidateSelection(string directory, List<Branch> branches, string primary, Repository? existing)
     {
         if (string.IsNullOrWhiteSpace(directory) || branches.Count == 0)
         {
-            throw new ArgumentException(Message("Specify a repository path and at least one branch.",
-                "请选择仓库目录和分支。"));
+            throw new ArgumentException(Errors.MissingDestination);
         }
 
         if (branches.DistinctBy(branch => branch.Local).Count() != branches.Count)
         {
-            throw new ArgumentException(Message("Duplicate local branch name.", "本地分支名重复。"));
+            throw new ArgumentException(Errors.DuplicateBranch);
         }
 
         bool primarySelected = branches.Any(branch => branch.Local == primary);
@@ -52,7 +68,7 @@ public sealed partial class GitSvnConfigurator
             existing.Branches.Any(branch => branch.Local == primary));
         if (!primarySelected && !primaryExists)
         {
-            throw new ArgumentException(Message("Select a default branch.", "请选择默认分支。"));
+            throw new ArgumentException(Errors.MissingPrimary);
         }
     }
 
@@ -63,15 +79,14 @@ public sealed partial class GitSvnConfigurator
         var pendingFetches = new List<SvnBranch>();
         var pendingBranches = new List<(string Local, string StartRef)>();
 
-        long? FetchStart(SvnBranch branch) => existing == null && !fromGit ? FirstRevision(branch.Url) : null;
-
+        // Configure the primary branch first. The first SVN fetch sets the unborn HEAD.
         foreach (Branch branch in branches)
         {
             string local = branch.Local;
             SvnBranch? svn = branch.Svn;
             GitBranch? git = branch.Git;
-            Branch? existingBranch = existing?.Branches.Find(candidate => candidate.Local == local);
-            if (existingBranch == branch && (svn == null || existing!.Refs.Contains(svn.Ref)))
+            Branch? previous = existing?.Branches.Find(candidate => candidate.Local == local);
+            if (existing != null && previous == branch && (svn == null || existing.Refs.Contains(svn.Ref)))
             {
                 continue;
             }
@@ -82,57 +97,83 @@ public sealed partial class GitSvnConfigurator
                 ValidateRef(git.Name);
             }
 
-            if (existingBranch == null && svn == null && git == null)
+            // An existing local branch keeps its own history. A new branch can start
+            // from a Git mirror, or import its history directly from SVN.
+            string? historyRef = null;
+            if (existing != null && previous != null)
             {
-                throw new ArgumentException(Message($"Specify a source branch for {local}.",
-                    $"{local} 缺少分支来源。"));
+                string? previousUrl = previous.Svn?.Url ?? existing.Candidates.GetValueOrDefault(local);
+                if (svn != null && previousUrl != svn.Url)
+                {
+                    throw new ArgumentException(string.Format(Errors.HistoryMismatch, local));
+                }
+
+                if (previous.Svn != null && previous.Svn != svn)
+                {
+                    RemoveMapping(setup, existing, local, previous.Svn);
+                    mappings.Remove(previous.Svn);
+                }
+
+                historyRef = $"refs/heads/{local}";
+            }
+            else if (git != null && (fromGit || svn == null))
+            {
+                historyRef = git.Ref;
             }
 
-            if (existingBranch?.Svn is SvnBranch previousMapping && previousMapping != svn)
-            {
-                RemoveMapping(setup, existing!, local, previousMapping);
-                mappings.Remove(previousMapping);
-            }
-
-            string? historyRef = ResolveHistoryRef(branch, existingBranch, existing, fromGit);
             if (svn != null)
             {
-                if (!mappings.Contains(svn))
+                bool newMapping = !mappings.Contains(svn);
+                if (newMapping)
                 {
                     AddMapping(setup, svn, historyRef, existing, repositoryIds, mappings);
-                    pendingFetches.Add(svn);
                 }
-                else if (existing != null && !existing.Refs.Contains(svn.Ref))
+
+                if (existing == null && local == primary && historyRef == null)
+                {
+                    // Fetch before adding any other mappings on this remote.
+                    setup.FetchSvn(svn.Remote.Name, fromGit ? null : FirstRevision(svn.Url));
+                    setup.Git("rev-parse", "--verify", svn.Ref);
+                    continue;
+                }
+
+                if (newMapping || (existing != null && !existing.Refs.Contains(svn.Ref)))
                 {
                     pendingFetches.Add(svn);
                 }
             }
 
-            if (existingBranch != null)
+            if (previous != null)
             {
                 continue;
             }
 
-            if (existing != null || local != primary)
+            string? startRef = historyRef ?? svn?.Ref;
+            if (startRef == null)
             {
-                pendingBranches.Add((local, historyRef ?? svn!.Ref));
+                throw new ArgumentException(string.Format(Errors.MissingSource, local));
             }
-            else if (historyRef != null)
+
+            if (existing == null && local == primary)
             {
-                setup.Git("switch", "--no-track", "-c", local, historyRef);
+                setup.Git("switch", "--no-track", "-c", local, startRef);
             }
             else
             {
-                // The first fetch populates the unborn branch. Import only its mapping.
-                setup.FetchSvn(svn!.Remote.Name, FetchStart(svn));
-                setup.Git("rev-parse", "--verify", svn.Ref);
-                pendingFetches.Remove(svn);
+                pendingBranches.Add((local, startRef));
             }
         }
 
+        // A single fetch per remote supplies all remaining local branches.
         foreach (var remote in pendingFetches.GroupBy(branch => branch.Remote.Name))
         {
-            setup.FetchSvn(remote.Key, remote.Min(FetchStart));
+            long? firstRevision = null;
+            if (existing == null && !fromGit)
+            {
+                firstRevision = remote.Min(branch => FirstRevision(branch.Url));
+            }
+
+            setup.FetchSvn(remote.Key, firstRevision);
         }
 
         foreach (var (local, startRef) in pendingBranches)
@@ -141,36 +182,11 @@ public sealed partial class GitSvnConfigurator
         }
     }
 
-    private static string? ResolveHistoryRef(Branch branch, Branch? existingBranch, Repository? existing, bool fromGit)
-    {
-        if (existingBranch != null)
-        {
-            string? previousUrl = existingBranch.Svn?.Url ?? existing?.Candidates.GetValueOrDefault(branch.Local);
-            if (branch.Svn != null && previousUrl != branch.Svn.Url)
-            {
-                throw new ArgumentException(Message(
-                    $"The history of {branch.Local} does not match the SVN branch. Create a new local branch from SVN.",
-                    $"{branch.Local} 的历史与目标 SVN 分支不匹配，请从 SVN 新建分支。"));
-            }
-
-            return $"refs/heads/{branch.Local}";
-        }
-
-        if (branch.Git != null && (fromGit || branch.Svn == null))
-        {
-            return branch.Git.Ref;
-        }
-
-        // Import directly from SVN when there is no Git history to anchor the tracking ref.
-        return null;
-    }
-
     private static void RemoveMapping(Setup setup, Repository existing, string local, SvnBranch mapping)
     {
         if (existing.Branches.Any(branch => branch.Local != local && branch.Svn == mapping))
         {
-            throw new ArgumentException(Message($"Another local branch still uses {mapping.Tracking}.",
-                $"{mapping.Tracking} 还被其他本地分支使用。"));
+            throw new ArgumentException(string.Format(Errors.MappingInUse, mapping.Tracking));
         }
 
         setup.Git("config", "--fixed-value", "--unset-all", $"svn-remote.{mapping.Remote.Name}.fetch", mapping.Fetch);
@@ -200,8 +216,9 @@ public sealed partial class GitSvnConfigurator
     // git-svn fetch paths must be below their remote URL. Keep existing remotes intact.
     private static void ResolveSiblingBranches(List<Branch> rows, Repository? existing)
     {
-        Remote[] remotes = rows.Where(branch => branch.Svn?.Path.StartsWith("../", StringComparison.Ordinal) == true)
-            .Select(branch => branch.Svn!.Remote)
+        Remote[] remotes = rows.Select(branch => branch.Svn).OfType<SvnBranch>()
+            .Where(svn => svn.Path.StartsWith("../", StringComparison.Ordinal))
+            .Select(svn => svn.Remote)
             .Distinct()
             .ToArray();
 
@@ -246,8 +263,9 @@ public sealed partial class GitSvnConfigurator
     // A percent-encoded prefix prevents subdirectory fetches from matching any revision.
     private void ResolveUnicodeRoots(List<Branch> rows, Repository? existing)
     {
-        Remote[] remotes = rows.Where(branch => branch.Svn is { Path.Length: > 0 })
-            .Select(branch => branch.Svn!.Remote)
+        Remote[] remotes = rows.Select(branch => branch.Svn).OfType<SvnBranch>()
+            .Where(svn => svn.Path.Length > 0)
+            .Select(svn => svn.Remote)
             .Distinct()
             .ToArray();
 
@@ -296,14 +314,12 @@ public sealed partial class GitSvnConfigurator
         {
             if (!Regex.IsMatch(remote.Name, @"^[\w][\w.-]*$") || string.IsNullOrWhiteSpace(remote.Url))
             {
-                throw new ArgumentException(Message($"Specify a valid remote name and URL for '{remote.Name}'.",
-                    $"请填写有效的远端名和地址 {remote.Name}"));
+                throw new ArgumentException(string.Format(Errors.InvalidRemote, remote.Name));
             }
 
             if (Regex.IsMatch(remote.Url, @"^https?://[^/]*@", RegexOptions.IgnoreCase))
             {
-                throw new ArgumentException(Message("Remove credentials from the URL and use a credential manager.",
-                    "请移除 URL 中的登录信息，使用本机凭据管理器。"));
+                throw new ArgumentException(Errors.UrlCredentials);
             }
         }
 
@@ -336,9 +352,7 @@ public sealed partial class GitSvnConfigurator
             }
             else if (existingRemote != remote)
             {
-                throw new ArgumentException(Message(
-                    $"SVN remote {remote.Name} already has a different URL. Use another name.",
-                    $"SVN 远端 {remote.Name} 已有其他地址，请使用新的远端名。"));
+                throw new ArgumentException(string.Format(Errors.RemoteUrlMismatch, remote.Name));
             }
         }
 
@@ -353,8 +367,7 @@ public sealed partial class GitSvnConfigurator
 
             if (allGitRemotes.Any(remote => svn.Tracking.StartsWith(remote.Name + "/")))
             {
-                throw new ArgumentException(Message($"SVN ref {svn.Tracking} conflicts with a Git remote.",
-                    $"SVN 引用 {svn.Tracking} 与 Git 远端重名。"));
+                throw new ArgumentException(string.Format(Errors.GitRefConflict, svn.Tracking));
             }
         }
     }
@@ -364,16 +377,13 @@ public sealed partial class GitSvnConfigurator
     {
         if (mappings.Any(mapping => mapping.Tracking == svn.Tracking || mapping.Url == svn.Url))
         {
-            throw new ArgumentException(Message(
-                $"The SVN branch or tracking ref is already mapped: {svn.Tracking}.",
-                $"SVN 分支或引用已关联其他映射 {svn.Tracking}"));
+            throw new ArgumentException(string.Format(Errors.DuplicateMapping, svn.Tracking));
         }
 
         ValidateRef(svn.Tracking);
         if (svn.Path.Contains(':') || svn.Path.StartsWith('/') || svn.Path.Split('/').Contains(".."))
         {
-            throw new ArgumentException(Message("Use a relative SVN branch path.",
-                "SVN 分支请填写相对路径。"));
+            throw new ArgumentException(Errors.RelativePathRequired);
         }
 
         if (existing?.Refs.Contains(svn.Ref) == true)
@@ -381,8 +391,7 @@ public sealed partial class GitSvnConfigurator
             // Unlinking keeps the ref and its revision map, so it can be reused.
             if (HistoryUrl(existing.Directory, svn.Ref) != svn.Url)
             {
-                throw new ArgumentException(Message($"Ref {svn.Tracking} already exists. Choose another name.",
-                    $"{svn.Tracking} 引用已存在，请选择新名称。"));
+                throw new ArgumentException(string.Format(Errors.RefExists, svn.Tracking));
             }
         }
         else if (historyRef != null)
@@ -407,8 +416,7 @@ public sealed partial class GitSvnConfigurator
     {
         if (name.StartsWith('-') || name == "HEAD")
         {
-            throw new ArgumentException(Message($"Invalid name: {name}.",
-                $"无效名称 {name}"));
+            throw new ArgumentException(string.Format(Errors.InvalidName, name));
         }
 
         new Command(tools.Git, ["check-ref-format", "refs/heads/" + name]).Run();

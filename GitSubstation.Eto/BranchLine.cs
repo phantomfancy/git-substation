@@ -1,19 +1,18 @@
 using Eto.Drawing;
 using Eto.Forms;
-using GitSubstation.Core;
 using GitSubstation.Desktop;
 
 namespace GitSubstation.EtoGui;
 
-internal sealed class BranchLine : IBranchRow
+internal sealed class BranchLine : TableLayout
 {
     private const int PrimaryWidth = 46;
     private const int ButtonWidth = 36;
 
-    public Branch? Original { get; }
+    public BranchRowViewModel Row { get; }
     public RadioButton Primary { get; }
 
-    // Let the table shrink the text columns when the scrollbar appears.
+    // 允许文本列随垂直滚动条的出现而收窄。
     public TextBox Local { get; } = new() { Width = 0 };
     public TextBox SvnBranch { get; } = new() { Width = 0 };
     private readonly TextBox _tracking = new() { Width = 0 };
@@ -21,51 +20,55 @@ internal sealed class BranchLine : IBranchRow
 
     public Button PickSvn { get; } = new() { Text = "…", Width = ButtonWidth };
     public Button PickGit { get; } = new() { Text = "…", Width = ButtonWidth };
-    public Button Remove { get; } = new() { Text = "×", Width = ButtonWidth };
-    public TableLayout View { get; }
+    public Button RemoveButton { get; } = new() { Text = "×", Width = ButtonWidth };
 
-    public string LocalName { get => Local.Text.Trim(); set => Local.Text = value; }
-    public string SvnPath { get => SvnBranch.Text.Trim(); set => SvnBranch.Text = value; }
-    public string TrackingRef { get => _tracking.Text.Trim(); set => _tracking.Text = value; }
-    public string GitName { get => _upstream.Text.Trim(); set => _upstream.Text = value; }
-
-    public BranchLine(RadioButton? group, Branch? original, int gap)
+    public BranchLine(RadioButton? group, BranchRowViewModel row, int gap)
     {
+        Row = row;
         Primary = new RadioButton(group) { Width = PrimaryWidth };
-        Original = original;
-        if (original != null)
-        {
-            LocalName = original.Local;
-            Local.ReadOnly = true;
-            SvnPath = original.Svn?.Path == "" ? "." : original.Svn?.Path ?? "";
-            TrackingRef = original.Svn?.Tracking ?? "";
-            GitName = original.Git?.Name ?? "";
-            Remove.Enabled = false;
-        }
+        Local.ReadOnly = row.Original != null;
+        RemoveButton.Enabled = row.Original == null;
 
-        View = Row(gap, Primary, Local, SvnBranch, PickSvn, _tracking, _upstream, PickGit, Remove);
+        // 表格只负责编辑，两个 GUI 共用同一套命名、回填和冲突处理规则。
+        Local.TextBinding.Bind(row, item => item.LocalName);
+        SvnBranch.TextBinding.Bind(row, item => item.SvnPath);
+        _tracking.TextBinding.Bind(row, item => item.TrackingRef);
+        _upstream.TextBinding.Bind(row, item => item.GitName);
+
+        Spacing = new Size(gap, 0);
+        Rows.Add(new TableRow(
+            Primary,
+            new TableCell(Local, true),
+            new TableCell(SvnBranch, true),
+            PickSvn,
+            new TableCell(_tracking, true),
+            new TableCell(_upstream, true),
+            PickGit,
+            RemoveButton));
+        SetRowFont(this);
     }
 
-    public static TableLayout Header(int gap, UiLanguage language) => Row(gap,
-        language.Caption(new Label { Width = PrimaryWidth }, "Default", "默认"),
-        language.Caption(new Label(), "Local branch", "本地分支"),
-        language.Caption(new Label(), "SVN branch", "SVN 分支"), new Label { Width = ButtonWidth },
-        language.Caption(new Label(), "SVN ref", "SVN 引用"),
-        language.Caption(new Label(), "Git branch", "Git 分支"), new Label { Width = ButtonWidth },
-        new Label { Width = ButtonWidth });
-
-    private static TableLayout Row(int gap, Control primary, Control local, Control svn, Control pickSvn,
-        Control tracking, Control git, Control pickGit, Control remove)
+    public static TableLayout Header(int gap, UiLanguage language)
     {
-        var row = TableLayout.Horizontal(gap, primary, new TableCell(local, true), new TableCell(svn, true),
-            pickSvn, new TableCell(tracking, true), new TableCell(git, true), pickGit, remove);
+        var header = TableLayout.Horizontal(gap,
+            language.BindText(new Label { Width = PrimaryWidth }, () => Strings.Default),
+            new TableCell(language.BindText(new Label(), () => Strings.LocalBranch), true),
+            new TableCell(language.BindText(new Label(), () => Strings.SvnBranch), true),
+            new Label { Width = ButtonWidth },
+            new TableCell(language.BindText(new Label(), () => Strings.SvnRef), true),
+            new TableCell(language.BindText(new Label(), () => Strings.GitBranch), true),
+            new Label { Width = ButtonWidth },
+            new Label { Width = ButtonWidth });
+        SetRowFont(header);
+        return header;
+    }
 
-        // The WinForms group box content otherwise uses a different font from the form.
+    private static void SetRowFont(TableLayout row)
+    {
+        // WinForms 分组框内的默认字体与窗体不同，统一后表头和各行才能对齐。
         foreach (TextControl control in row.Controls.OfType<TextControl>())
         {
             control.Font = SystemFonts.Default();
         }
-
-        return row;
     }
 }

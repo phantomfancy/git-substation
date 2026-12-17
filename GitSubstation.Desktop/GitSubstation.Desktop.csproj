@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../GitSubstation.Core/GitSubstation.Core.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="Strings.resx" StronglyTypedLanguage="C#" StronglyTypedClassName="Strings"
+                      StronglyTypedNamespace="GitSubstation.Desktop" PublicClass="true"
+                      StronglyTypedFileName="$(IntermediateOutputPath)Strings.g.cs" />
+  </ItemGroup>
+</Project>

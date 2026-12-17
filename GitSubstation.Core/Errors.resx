@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="MissingDestination" xml:space="preserve"><value>Specify a repository path and at least one branch.</value></data>
+  <data name="DuplicateBranch" xml:space="preserve"><value>Duplicate local branch name.</value></data>
+  <data name="MissingPrimary" xml:space="preserve"><value>Select a default branch.</value></data>
+  <data name="HistoryMismatch" xml:space="preserve"><value>The history of {0} does not match the SVN branch. Create a new local branch from SVN.</value></data>
+  <data name="MissingSource" xml:space="preserve"><value>Specify a source branch for {0}.</value></data>
+  <data name="MappingInUse" xml:space="preserve"><value>Another local branch still uses {0}.</value></data>
+  <data name="InvalidRemote" xml:space="preserve"><value>Specify a valid remote name and URL for '{0}'.</value></data>
+  <data name="UrlCredentials" xml:space="preserve"><value>Remove credentials from the URL and use a credential manager.</value></data>
+  <data name="RemoteUrlMismatch" xml:space="preserve"><value>SVN remote {0} already has a different URL. Use another name.</value></data>
+  <data name="GitRefConflict" xml:space="preserve"><value>SVN ref {0} conflicts with a Git remote.</value></data>
+  <data name="DuplicateMapping" xml:space="preserve"><value>The SVN branch or tracking ref is already mapped: {0}.</value></data>
+  <data name="RelativePathRequired" xml:space="preserve"><value>Use a relative SVN branch path.</value></data>
+  <data name="RefExists" xml:space="preserve"><value>Ref {0} already exists. Choose another name.</value></data>
+  <data name="InvalidName" xml:space="preserve"><value>Invalid name: {0}.</value></data>
+  <data name="DirectoryNotEmpty" xml:space="preserve"><value>The target directory is not empty. Choose an empty directory or open the existing repository.</value></data>
+  <data name="InvalidScriptArgument" xml:space="preserve"><value>Script arguments cannot contain newlines or null characters.</value></data>
+  <data name="InvalidBatchArgument" xml:space="preserve"><value>BAT arguments cannot contain double quotes.</value></data>
+  <data name="UnknownFormat" xml:space="preserve"><value>Choose a script format: ps1, bat or sh.</value></data>
+  <data name="ProcessStartFailed" xml:space="preserve"><value>Cannot start '{0}' in '{1}' (OS error {2}).</value></data>
+</root>

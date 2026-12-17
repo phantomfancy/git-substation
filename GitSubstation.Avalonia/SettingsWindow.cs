@@ -1,34 +1,21 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using GitSubstation.Core;
-using static GitSubstation.Avalonia.MainWindow;
+using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
 public partial class SettingsWindow : Window
 {
-    private readonly Tools _tools;
+    private readonly SettingsViewModel _model;
 
-    public SettingsWindow(Tools tools)
+    public SettingsWindow(SettingsViewModel model)
     {
         InitializeComponent();
-        _tools = tools;
-        Git.Text = tools.Git;
-        Svn.Text = tools.Svn;
-        GitSvnPath.Text = tools.GitSvn;
         Format.ItemsSource = new[] { "ps1", "bat", "sh" };
-        Format.SelectedItem = tools.ScriptFormat;
-        Opened += (_, _) => Detect(this, new RoutedEventArgs());
+        DataContext = _model = model;
+        Opened += async (_, _) => await model.DetectAsync();
     }
-
-    private Tools ReadTools() => _tools with
-    {
-        Git = Value(Git) == "" ? "git" : Value(Git),
-        Svn = Value(Svn) == "" ? "svn" : Value(Svn),
-        GitSvn = Value(GitSvnPath),
-        ScriptFormat = Format.SelectedItem as string ?? "ps1"
-    };
 
     private async void Browse(object? sender, RoutedEventArgs e)
     {
@@ -40,35 +27,22 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        TextBox pathBox = (sender as Button)?.Tag switch
+        // 三个浏览按钮共用系统文件对话框，Tag 指定要更新的路径。
+        string toolPath = SettingsViewModel.ToolPath(path);
+        switch ((sender as Button)?.Tag)
         {
-            "Git" => Git,
-            "Svn" => Svn,
-            _ => GitSvnPath
-        };
-        string relative = Path.GetRelativePath(AppContext.BaseDirectory, path);
-        pathBox.Text = Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar)
-            ? path : "." + Path.DirectorySeparatorChar + relative;
-    }
-
-    private async void Detect(object? sender, RoutedEventArgs e)
-    {
-        Tools tools = ReadTools();
-        Versions.Text = "正在检测…";
-        Versions.Text = await Task.Run(tools.Versions);
+            case "Git": _model.Git = toolPath; break;
+            case "Svn": _model.Svn = toolPath; break;
+            case "GitSvn": _model.GitSvn = toolPath; break;
+        }
     }
 
     private void Save(object? sender, RoutedEventArgs e)
     {
-        try
+        var tools = _model.Save();
+        if (tools != null)
         {
-            Tools tools = ReadTools();
-            tools.Save();
             Close(tools);
-        }
-        catch (Exception ex)
-        {
-            Versions.Text = ex.Message;
         }
     }
 }

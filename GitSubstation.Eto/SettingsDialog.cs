@@ -1,36 +1,64 @@
 using Eto.Drawing;
 using Eto.Forms;
 using GitSubstation.Core;
-using static GitSubstation.EtoGui.UiLanguage;
+using GitSubstation.Desktop;
 
 namespace GitSubstation.EtoGui;
 
 internal sealed class SettingsDialog : Dialog<Tools?>
 {
-    private readonly Tools _tools;
+    private readonly SettingsViewModel _model;
     private readonly TextBox _git = new() { PlaceholderText = "git" };
     private readonly TextBox _svn = new() { PlaceholderText = "svn" };
-    private readonly TextBox _gitSvn = new() { PlaceholderText = Translate("Use git svn", "自动使用 git svn") };
+    private readonly TextBox _gitSvn = new() { PlaceholderText = Strings.UseGitSvn };
     private readonly DropDown _format = new();
     private readonly Label _versions = new();
 
-    public SettingsDialog(Tools tools)
+    public SettingsDialog(SettingsViewModel model)
     {
-        _tools = tools;
-        Title = Translate("Tool Settings", "工具配置");
+        _model = model;
+        InitializeComponent();
+    }
+
+    private void BrowseTool(TextBox path)
+    {
+        using var dialog = new OpenFileDialog();
+        if (dialog.ShowDialog(this) != DialogResult.Ok)
+        {
+            return;
+        }
+
+        // 文件选择属于平台交互，路径保存策略由两套界面共用。
+        path.Text = SettingsViewModel.ToolPath(dialog.FileName);
+    }
+
+    private void SaveSettings(object? sender, EventArgs e)
+    {
+        Tools? tools = _model.Save();
+        if (tools != null)
+        {
+            Close(tools);
+        }
+    }
+
+    private void InitializeComponent()
+    {
+        Title = Strings.SettingsTitle;
         Resizable = true;
         AutoSize = false;
         Size = new Size(640, 300);
         MinimumSize = new Size(460, 280);
         int gap = (int)Math.Round(8 * LogicalPixelSize);
         Padding = new Padding(gap * 2, gap + gap / 2);
-        _git.Text = tools.Git;
-        _svn.Text = tools.Svn;
-        _gitSvn.Text = tools.GitSvn;
+        _git.TextBinding.Bind(_model, vm => vm.Git);
+        _svn.TextBinding.Bind(_model, vm => vm.Svn);
+        _gitSvn.TextBinding.Bind(_model, vm => vm.GitSvn);
+        _versions.TextBinding.Bind(_model, vm => vm.Versions, DualBindingMode.OneWay);
         _format.DataStore = new[] { "ps1", "bat", "sh" };
-        _format.SelectedValue = tools.ScriptFormat;
-        var detect = new Button { Text = Translate("Check Tools", "检测工具") };
-        var save = new Button { Text = Translate("Save", "保存") };
+        _format.SelectedValue = _model.Format;
+        _format.SelectedIndexChanged += (_, _) => _model.Format = (string)_format.SelectedValue;
+        var detect = new Button { Command = _model.DetectCommand, Text = Strings.DetectTools };
+        var save = new Button { Text = Strings.Save };
         Content = new StackLayout
         {
             Spacing = gap,
@@ -47,26 +75,13 @@ internal sealed class SettingsDialog : Dialog<Tools?>
                         PathRow("git-svn", _gitSvn)
                     }
                 },
-                TableLayout.Horizontal(gap, LabelFor(Translate("Script format", "脚本格式")), _format, null),
+                TableLayout.Horizontal(gap, LabelFor(Strings.ScriptFormat), _format, null),
                 new StackLayoutItem(_versions, true),
                 TableLayout.Horizontal(gap, detect, null, save)
             }
         };
-        detect.Click += async (_, _) => await DetectAsync();
-        Shown += async (_, _) => await DetectAsync();
-        save.Click += (_, _) =>
-        {
-            try
-            {
-                Tools updated = ReadTools();
-                updated.Save();
-                Close(updated);
-            }
-            catch (Exception ex)
-            {
-                _versions.Text = ex.Message;
-            }
-        };
+        Shown += async (_, _) => await _model.DetectAsync();
+        save.Click += SaveSettings;
     }
 
     private static Label LabelFor(string text) =>
@@ -74,36 +89,8 @@ internal sealed class SettingsDialog : Dialog<Tools?>
 
     private TableRow PathRow(string name, TextBox path)
     {
-        var browse = new Button { Text = Translate("Browse…", "浏览…") };
-        browse.Click += (_, _) =>
-        {
-            using var dialog = new OpenFileDialog();
-            if (dialog.ShowDialog(this) == DialogResult.Ok)
-            {
-                string relative = Path.GetRelativePath(AppContext.BaseDirectory, dialog.FileName);
-                path.Text = Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar)
-                    ? dialog.FileName : "." + Path.DirectorySeparatorChar + relative;
-            }
-        };
+        var browse = new Button { Text = Strings.Browse };
+        browse.Click += (_, _) => BrowseTool(path);
         return new TableRow(LabelFor(name), new TableCell(path, true), browse);
-    }
-
-    private Tools ReadTools() => _tools with
-    {
-        Git = string.IsNullOrWhiteSpace(_git.Text) ? "git" : _git.Text.Trim(),
-        Svn = string.IsNullOrWhiteSpace(_svn.Text) ? "svn" : _svn.Text.Trim(),
-        GitSvn = _gitSvn.Text.Trim(),
-        ScriptFormat = _format.SelectedValue as string ?? new Tools().ScriptFormat
-    };
-
-    private async Task DetectAsync()
-    {
-        Tools tools = ReadTools();
-        _versions.Text = Translate("Checking tools…", "正在检测…");
-        string result = await Task.Run(tools.Versions);
-        if (!IsDisposed)
-        {
-            _versions.Text = result;
-        }
     }
 }

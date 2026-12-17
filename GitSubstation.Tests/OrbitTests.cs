@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Text;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using GitSubstation.Core;
@@ -80,13 +80,18 @@ public sealed partial class OrbitTests : IDisposable
         }
     }
 
-    [AvaloniaFact]
-    public async Task CreateTwoRepositoriesInOneWindow()
+    private void CreateGitRemote()
     {
         Run("git", "init", "-b", "main", "remote");
         Git("remote", "-c", "user.name=Tester", "-c", "user.email=tester@example.invalid",
             "commit", "--allow-empty", "-m", "Initial commit");
         Git("remote", "branch", "next");
+    }
+
+    [AvaloniaFact]
+    public async Task CreateTwoRepositoriesInOneWindow()
+    {
+        CreateGitRemote();
 
         var main = new MainWindow();
         main.Show();
@@ -132,6 +137,39 @@ public sealed partial class OrbitTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task SelectGitBranchesWithoutSvn()
+    {
+        CreateGitRemote();
+
+        var main = new MainWindow();
+        main.Show();
+        main.FindControl<TextBox>("GitUrl")!.Text = Path.Combine(_workspace.FullName, "remote");
+        Controls rows = main.FindControl<StackPanel>("Rows")!.Children;
+        Click(FindButton(main, "选择分支"));
+        BranchPicker picker = main.OwnedWindows.OfType<BranchPicker>().Single();
+        foreach (CheckBox branch in await GetBranchChoicesAsync(picker))
+        {
+            Click(branch);
+        }
+
+        Click(picker.FindControl<Button>("Confirm")!);
+        await WaitForAsync(() => rows.Count == 2);
+        BranchLine first = (BranchLine)rows[0];
+        BranchLine next = (BranchLine)rows[1];
+        Assert.Equal("main", first.FindControl<TextBox>("Upstream")!.Text);
+        Assert.Equal("next", next.FindControl<TextBox>("Local")!.Text);
+
+        Click(next.FindControl<Button>("PickGit")!);
+        picker = main.OwnedWindows.OfType<BranchPicker>().Single();
+        CheckBox[] choices = await GetBranchChoicesAsync(picker);
+        Click(choices.Single(box => (string?)box.Content == "main"));
+        await WaitForAsync(() => next.FindControl<TextBox>("Upstream")!.Text == "main");
+        Assert.Equal("next", next.FindControl<TextBox>("Local")!.Text);
+        Assert.True(string.IsNullOrEmpty(next.FindControl<TextBox>("SvnBranch")!.Text));
+        main.Close();
+    }
+
+    [AvaloniaFact]
     public async Task SelectSingleSvnBranch()
     {
         string url = CreateProject("src");
@@ -153,7 +191,7 @@ public sealed partial class OrbitTests : IDisposable
             CheckBox branch = Assert.Single(await GetBranchChoicesAsync(picker));
             Assert.Equal("r1   catalog", branch.Content);
             Assert.Equal(FontWeight.Bold, branch.FontWeight);
-            branch.IsChecked = true;
+
             Click(branch);
             Click(picker.FindControl<Button>("Confirm")!);
             await WaitForAsync(() => Mapping(row).SvnPath == ".");
@@ -214,7 +252,6 @@ public sealed partial class OrbitTests : IDisposable
         CheckBox pilot = branches[3];
         foreach (CheckBox branch in new[] { edge, orbitTrunk, pilot, otherTrunk })
         {
-            branch.IsChecked = true;
             Click(branch);
         }
         Button confirm = picker.FindControl<Button>("Confirm")!;
@@ -250,9 +287,8 @@ public sealed partial class OrbitTests : IDisposable
         Assert.Equal(FontWeight.Bold, related[0].FontWeight);
         CheckBox team = related.Single(c => c.Content as string == "r3   ../team/Orbit");
         Assert.NotEqual(FontWeight.Bold, team.FontWeight);
-        team.IsChecked = true;
+
         Click(team);
-        related[0].IsChecked = true;
         Click(related[0]);
         Click(picker.FindControl<Button>("Confirm")!);
         await WaitForAsync(() => rows.Count == 2);
@@ -282,7 +318,8 @@ public sealed partial class OrbitTests : IDisposable
     private static Button FindButton(Window window, string label) =>
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == label);
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    // 触发真实的按钮逻辑，同时覆盖命令绑定和复选框切换。
+    private static void Click(Button button) => new ButtonAutomationPeer(button).Invoke();
 
     private static async Task WaitForAsync(Func<bool> ready)
     {

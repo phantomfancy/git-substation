@@ -1,6 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Tomlyn" Version="2.11.2" />
     <InternalsVisibleTo Include="GitSubstation.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="Errors.resx" StronglyTypedLanguage="C#" StronglyTypedClassName="Errors" StronglyTypedNamespace="GitSubstation.Core" PublicClass="false" StronglyTypedFileName="$(IntermediateOutputPath)Errors.g.cs">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

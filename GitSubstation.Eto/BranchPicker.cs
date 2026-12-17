@@ -1,22 +1,20 @@
+using System.ComponentModel;
 using Eto.Drawing;
 using Eto.Forms;
-using GitSubstation.Core;
-using static GitSubstation.EtoGui.UiLanguage;
+using GitSubstation.Desktop;
 
 namespace GitSubstation.EtoGui;
 
 internal sealed class BranchPicker : Dialog<string[]?>
 {
+    private readonly BranchPickerViewModel _model;
     private readonly StackLayout _entries = new();
-    private readonly Label _status = new() { Text = Translate("Loading branches…", "正在查询分支…") };
-    private readonly Button _confirm = new() { Text = Translate("OK", "确定"), Enabled = false };
-    private readonly List<string> _selected = [];
+    private readonly Button? _confirm;
 
-    public BranchPicker(GitSvnConfigurator core, string url, bool svn, bool multiple, string current)
+    public BranchPicker(BranchPickerViewModel model)
     {
-        Title = svn
-            ? Translate("Select SVN Branches", "选择 SVN 分支")
-            : Translate("Select Git Branches", "选择 Git 分支");
+        _model = model;
+        Title = model.Title;
         Resizable = true;
         AutoSize = false;
         Size = new Size(520, 360);
@@ -25,92 +23,58 @@ internal sealed class BranchPicker : Dialog<string[]?>
         Padding = new Padding(gap * 2, gap + gap / 2);
         _entries.Padding = new Padding(gap);
         _entries.Spacing = gap;
-        _confirm.Visible = multiple;
-        _confirm.Click += (_, _) => Close(_selected.ToArray());
+
+        var status = new Label();
+        status.TextBinding.Bind(model, vm => vm.Status, DualBindingMode.OneWay);
+        if (model.Multiple)
+        {
+            _confirm = new Button { Text = Strings.Ok, Enabled = false };
+            _confirm.Click += (_, _) => Close(model.Selected.ToArray());
+        }
+
         Content = new StackLayout
         {
             Spacing = gap,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Items =
             {
-                new Label { Text = url, ToolTip = url, Wrap = WrapMode.None, Trimming = TextTrimming.CharacterEllipsis },
+                new Label { Text = model.Url, ToolTip = model.Url, Wrap = WrapMode.None, Trimming = TextTrimming.CharacterEllipsis },
                 new StackLayoutItem(new Scrollable { Content = _entries }, true),
-                TableLayout.Horizontal(gap, new TableCell(_status, true), _confirm)
+                TableLayout.Horizontal(gap, new TableCell(status, true), _confirm)
             }
         };
-        Shown += async (_, _) =>
-        {
-            try
-            {
-                if (svn)
-                {
-                    SvnBranchInfo[] branches = await Task.Run(() => core.ListSvnBranches(url));
-                    if (IsDisposed)
-                    {
-                        return;
-                    }
-                    foreach (SvnBranchInfo branch in branches)
-                    {
-                        string name = branch.Path == "." ? url.TrimEnd('/').Split('/').Last() : branch.Path;
-                        string label = branch.Revision is long revision ? $"r{revision}   {name}" : name;
-                        AddBranch(branch.Path, label, multiple, branch.Path == current);
-                    }
-                }
-                else
-                {
-                    string[] branches = await Task.Run(() => core.ListGit(url));
-                    if (IsDisposed)
-                    {
-                        return;
-                    }
-                    foreach (string branch in branches)
-                    {
-                        AddBranch(branch, branch, multiple, false);
-                    }
-                }
 
-                int count = _entries.Items.Count;
-                _status.Text = count == 0
-                    ? Translate("No branches found", "未找到分支")
-                    : Translate($"Branches: {count}", $"共 {count} 个分支");
-            }
-            catch (Exception ex)
-            {
-                if (!IsDisposed)
-                {
-                    _status.Text = ex.Message;
-                }
-            }
-        };
+        // 远端查询可能晚于对话框关闭，关窗时解除订阅。
+        model.PropertyChanged += ShowBranches;
+        Closed += (_, _) => model.PropertyChanged -= ShowBranches;
     }
 
-    private void AddBranch(string path, string label, bool multiple, bool current)
+    private void ShowBranches(object? sender, PropertyChangedEventArgs e)
     {
-        var check = new CheckBox { Text = label };
-        if (current)
+        if (e.PropertyName != nameof(BranchPickerViewModel.Choices))
         {
-            check.Font = SystemFonts.Bold();
+            return;
         }
 
-        check.CheckedChanged += (_, _) =>
+        foreach (BranchChoice branch in _model.Choices)
         {
-            if (!multiple)
+            var check = new CheckBox { Text = branch.Label };
+            if (branch.IsCurrent)
             {
-                Close([path]);
-                return;
+                check.Font = SystemFonts.Bold();
             }
 
-            if (check.Checked == true)
+            check.CheckedChanged += (_, _) =>
             {
-                _selected.Add(path);
-            }
-            else
-            {
-                _selected.Remove(path);
-            }
-            _confirm.Enabled = _selected.Count > 0;
-            _status.Text = Translate($"Selected: {_selected.Count}", $"已选 {_selected.Count} 个分支");
-        };
-        _entries.Items.Add(check);
+                if (_confirm == null)
+                {
+                    Close([branch.Path]);
+                    return;
+                }
+                _model.SetSelected(branch.Path, check.Checked == true);
+                _confirm.Enabled = _model.Selected.Count > 0;
+            };
+            _entries.Items.Add(check);
+        }
     }
 }

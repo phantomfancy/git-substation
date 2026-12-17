@@ -1,24 +1,17 @@
-using System.Globalization;
 using Eto.Forms;
 
 namespace GitSubstation.EtoGui;
 
+/// <summary>主窗口切换语言时重新取资源，只刷新标题和标签，保留输入与焦点。</summary>
 internal sealed class UiLanguage
 {
     public event Action? Changed;
 
-    public static string Translate(string english, string chinese) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english;
+    public void Refresh() => Changed?.Invoke();
 
-    public void Apply(string language)
+    public T BindText<T>(T control, Func<string> text) where T : TextControl
     {
-        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo(language == "en" ? "en-US" : "zh-CN");
-        Changed?.Invoke();
-    }
-
-    public T Caption<T>(T control, string english, string chinese) where T : TextControl
-    {
-        Changed += () => control.Text = Translate(english, chinese);
+        Changed += () => control.Text = text();
         return control;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -6,80 +7,41 @@ using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
-public partial class BranchLine : UserControl, IBranchRow
-{
-    public Branch? Original { get; }
-
-    string IBranchRow.LocalName { get => MainWindow.Value(Local); set => Local.Text = value; }
-    string IBranchRow.SvnPath { get => MainWindow.Value(SvnBranch); set => SvnBranch.Text = value; }
-    string IBranchRow.TrackingRef { get => MainWindow.Value(Tracking); set => Tracking.Text = value; }
-    string IBranchRow.GitName { get => MainWindow.Value(Upstream); set => Upstream.Text = value; }
-
-    public BranchLine() => InitializeComponent();
-
-    public BranchLine(Branch branch) : this()
-    {
-        Original = branch;
-        Local.Text = branch.Local;
-        Local.IsReadOnly = true;
-        SvnBranch.Text = branch.Svn?.Path == "" ? "." : branch.Svn?.Path;
-        Tracking.Text = branch.Svn?.Tracking;
-        Upstream.Text = branch.Git?.Name;
-        Remove.IsVisible = false;
-    }
-}
-
 public partial class MainWindow : Window
 {
-    private Tools _tools = new();
-    private Repository? _repository;
-
-    private BranchLine? PrimaryLine => Lines.FirstOrDefault(line => line.Primary.IsChecked == true);
-    private string PrimaryBranch => PrimaryLine?.Local.Text?.Trim() ?? "";
-    private bool CreateFromGit => _repository == null && FromGit.IsChecked == true;
-    private IEnumerable<BranchLine> Lines => Rows.Children.Cast<BranchLine>();
-    private Remote Svn => new(Value(SvnName), GitSvnConfigurator.SvnUrl(Value(SvnUrl)).TrimEnd('/'));
-    private Remote Git => new(Value(GitName), Value(GitUrl));
-    internal static string Value(TextBox box) => box.Text?.Trim() ?? "";
+    private readonly MainViewModel _model = new();
 
     public MainWindow()
     {
         InitializeComponent();
+        DataContext = _model;
+        _model.Rows.CollectionChanged += RowsChanged;
+        _model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.Status))
+            {
+                ShowStatus();
+            }
+            if (e.PropertyName == nameof(MainViewModel.Primary))
+            {
+                foreach (BranchLine line in Rows.Children)
+                {
+                    line.Primary.IsChecked = line.DataContext == _model.Primary;
+                }
+            }
+        };
 
-        try
+        foreach (BranchRowViewModel row in _model.Rows)
         {
-            _tools = Tools.Load();
+            AddRow(row);
         }
-        catch (Exception ex)
-        {
-            Report(ex.Message);
-        }
-        AddLine();
-        FromGit.IsCheckedChanged += OnSourceChanged;
+        ShowStatus();
     }
 
-    private void OnSourceChanged(object? sender, RoutedEventArgs e)
+    private void ShowStatus()
     {
-        if (Rows.Children.Count != 1 || _repository != null)
-        {
-            return;
-        }
-
-        BranchLine row = Lines.First();
-        if (Value(row.SvnBranch) != "" || Value(row.Upstream) != "" || Value(row.Tracking) != "")
-        {
-            return;
-        }
-
-        if (Value(row.Local) is "" or "main")
-        {
-            row.Local.Text = FromGit.IsChecked == true ? "" : "main";
-        }
-    }
-
-    private void Report(string message)
-    {
-        // git-svn can print several warnings before the actual error.
+        // git-svn 可能先输出多行警告，状态栏优先显示具体错误，提示中保留全文。
+        string message = _model.Status;
         string[] lines = message.Split('\n');
         string? error = lines.Skip(1).FirstOrDefault(line =>
             line.StartsWith("Error from SVN,") || line.StartsWith("svn: E") ||
@@ -88,30 +50,63 @@ public partial class MainWindow : Window
         ToolTip.SetTip(Status, message);
     }
 
-    private void New(object? sender, RoutedEventArgs e)
+    // 行内编辑由编译绑定同步，增删时只操作对应的控件，避免丢失其他行的焦点。
+    private void RowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        _repository = null;
-        History.IsVisible = false;
-        Location.IsReadOnly = false;
-        BrowseButton.IsEnabled = true;
-        Source.IsVisible = true;
-        SourceLabel.IsVisible = true;
-        ((RadioButton)Source.Children[0]).IsChecked = true;
-        TitleText.Text = "新建仓库";
-        GitUrl.Text = "";
-        SvnUrl.Text = "";
-        GitName.Text = "origin";
-        SvnName.Text = "svn";
-        Report("");
-        ClearTarget();
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Reset:
+                Rows.Children.Clear();
+                break;
+            case NotifyCollectionChangedAction.Add:
+                AddRow(_model.Rows[e.NewStartingIndex]);
+                break;
+            case NotifyCollectionChangedAction.Remove:
+                Rows.Children.RemoveAt(e.OldStartingIndex);
+                break;
+        }
     }
 
-    private void ClearTarget()
+    private void AddRow(BranchRowViewModel row)
     {
-        Location.Text = "";
-        Rows.Children.Clear();
-        AddLine();
+        var line = new BranchLine { DataContext = row };
+        line.Primary.IsChecked = row == _model.Primary;
+        line.Primary.IsCheckedChanged += (_, _) =>
+        {
+            if (line.Primary.IsChecked == true)
+            {
+                _model.Primary = row;
+            }
+        };
+        line.PickGit.Click += async (_, _) => await _model.PickGitBranchesAsync(ShowPickerAsync, row);
+        line.PickSvn.Click += async (_, _) => await _model.PickSvnBranchesAsync(ShowPickerAsync, row);
+        line.Remove.Click += (_, _) => _model.RemoveBranch(row);
+        line.Local.IsReadOnly = row.Original != null;
+        line.Remove.IsVisible = row.Original == null;
+        if (row.HistoryUrl != null)
+        {
+            line.SvnBranch.PlaceholderText = string.Format(Strings.HistoryHint, row.HistoryUrl);
+            ToolTip.SetTip(line.SvnBranch, row.HistoryUrl);
+        }
+        Rows.Children.Add(line);
     }
+
+    private void Add(object? sender, RoutedEventArgs e)
+    {
+        _model.AddBranch();
+        ((BranchLine)Rows.Children[^1]).Local.Focus();
+    }
+
+    private Task<string[]?> ShowPickerAsync(BranchPickerViewModel picker)
+    {
+        return new BranchPicker(picker).ShowDialog<string[]?>(this);
+    }
+
+    private async void AddSvn(object? sender, RoutedEventArgs e) =>
+        await _model.PickSvnBranchesAsync(ShowPickerAsync);
+
+    private async void AddGit(object? sender, RoutedEventArgs e) =>
+        await _model.PickGitBranchesAsync(ShowPickerAsync);
 
     private async Task<string?> PickFolderAsync()
     {
@@ -125,7 +120,7 @@ public partial class MainWindow : Window
         string? path = await PickFolderAsync();
         if (path != null)
         {
-            Location.Text = path;
+            _model.Location = path;
         }
     }
 
@@ -134,200 +129,27 @@ public partial class MainWindow : Window
         string? path = await PickFolderAsync();
         if (path != null)
         {
-            await RunWithStatusAsync(() => LoadRepositoryAsync(path));
+            await _model.OpenAsync(path);
         }
-    }
-
-    private async Task LoadRepositoryAsync(string path)
-    {
-        Repository repository = await Task.Run(() => new GitSvnConfigurator(_tools).Open(path));
-        _repository = repository;
-
-        History.IsVisible = repository.Candidates.Count > 0;
-        TitleText.Text = Path.GetFileName(repository.Directory);
-        Location.Text = repository.Directory;
-        Location.IsReadOnly = true;
-        BrowseButton.IsEnabled = false;
-        Source.IsVisible = false;
-        SourceLabel.IsVisible = false;
-
-        Remote? gitRemote = repository.GitRemotes.FirstOrDefault();
-        Remote? svnRemote = repository.SvnRemotes.FirstOrDefault();
-        GitName.Text = gitRemote?.Name ?? "origin";
-        GitUrl.Text = gitRemote?.Url;
-        SvnName.Text = svnRemote?.Name ?? "svn";
-        SvnUrl.Text = svnRemote?.Url;
-
-        Rows.Children.Clear();
-        foreach (Branch branch in repository.Branches)
-        {
-            BranchLine line = AddLine(branch);
-            line.Primary.IsChecked = branch.Local == repository.Current;
-            if (repository.Candidates.TryGetValue(branch.Local, out string? url))
-            {
-                line.SvnBranch.PlaceholderText = "历史 · " + url;
-                ToolTip.SetTip(line.SvnBranch, url);
-            }
-        }
-
-        if (repository.Branches.Count == 0)
-        {
-            AddLine();
-        }
-
-        Report($"已读取 {repository.Branches.Count} 个本地分支，{repository.Mappings.Count} 条 SVN 映射。");
-    }
-
-    private void FillHistory(object? sender, RoutedEventArgs e)
-    {
-        int count = 0;
-        foreach (Branch branch in _repository!.FromHistory(Svn))
-        {
-            BranchLine line = Lines.First(row => row.Original?.Local == branch.Local);
-            if (Value(line.SvnBranch) != "")
-            {
-                continue;
-            }
-
-            line.SvnBranch.Text = branch.Svn!.Path == "" ? "." : branch.Svn.Path;
-            line.Tracking.Text = branch.Svn.Tracking;
-            count++;
-        }
-
-        Report(count == 0 ? "请检查 SVN 地址，未找到可填入的分支。" : $"已填入 {count} 条 SVN 映射。");
-    }
-
-    private void Add(object? sender, RoutedEventArgs e) => AddLine().Local.Focus();
-
-    private BranchLine AddLine(Branch? branch = null)
-    {
-        BranchLine line = branch == null ? new BranchLine() : new BranchLine(branch);
-        Rows.Children.Add(line);
-        line.Primary.IsCheckedChanged += (_, _) =>
-        {
-            if (line.Primary.IsChecked == true)
-            {
-                foreach (BranchLine other in Lines.Where(row => row != line))
-                {
-                    other.Primary.IsChecked = false;
-                }
-            }
-        };
-        line.Primary.IsChecked = Rows.Children.Count == 1;
-        if (_repository == null && FromGit.IsChecked != true && Rows.Children.Count == 1)
-        {
-            line.Local.Text = "main";
-        }
-
-        line.Remove.Click += (_, _) =>
-        {
-            Rows.Children.Remove(line);
-            if (line.Primary.IsChecked == true && Lines.FirstOrDefault() is BranchLine first)
-            {
-                first.Primary.IsChecked = true;
-            }
-        };
-        line.PickGit.Click += async (_, _) => await PickBranchesAsync(isSvn: false, line);
-        line.PickSvn.Click += async (_, _) => await PickBranchesAsync(isSvn: true, line);
-        return line;
-    }
-
-    private async void AddSvn(object? sender, RoutedEventArgs e) => await PickBranchesAsync(isSvn: true);
-
-    private async void AddGit(object? sender, RoutedEventArgs e) => await PickBranchesAsync(isSvn: false);
-
-    private async Task PickBranchesAsync(bool isSvn, BranchLine? target = null)
-    {
-        string url = isSvn ? Svn.Url : Git.Url;
-        if (url == "")
-        {
-            Report(isSvn ? "请先填写 SVN 地址。" : "请先填写 Git 地址。");
-            return;
-        }
-
-        BranchLine? activeLine = target ?? PrimaryLine;
-        string currentPath = activeLine == null ? "" : Value(activeLine.SvnBranch);
-        var picker = new BranchPicker(new GitSvnConfigurator(_tools), url, isSvn,
-            multiple: target == null, current: currentPath == "" ? "." : currentPath);
-
-        string[]? selected = await picker.ShowDialog<string[]?>(this);
-        if (selected == null)
-        {
-            return;
-        }
-
-        var mappings = new BranchMappings(Lines, () => AddLine());
-        mappings.Apply(url, isSvn, selected, target, activeLine, _repository == null && !CreateFromGit);
-    }
-
-    private async Task RunWithStatusAsync(Func<Task> action)
-    {
-        IsEnabled = false;
-        Report("正在读取仓库…");
-        try
-        {
-            await action();
-        }
-        catch (Exception ex)
-        {
-            Report(ex.Message);
-        }
-        finally
-        {
-            IsEnabled = true;
-        }
-    }
-
-    private async void Run(object? sender, RoutedEventArgs e)
-    {
-        await RunWithStatusAsync(ConfigureRepositoryAsync);
-    }
-
-    private async Task ConfigureRepositoryAsync()
-    {
-        string path = Value(Location);
-        Branch[] branches = Lines.Select(row => BranchMappings.ReadBranch(row, Svn, Git, _repository)).ToArray();
-        string primary = PrimaryBranch;
-        bool fromGit = CreateFromGit;
-        IProgress<string> progress = new Progress<string>(name => Report("正在执行 " + name));
-
-        await Task.Run(() =>
-        {
-            var configurator = new GitSvnConfigurator(_tools);
-            Setup setup = configurator.Configure(path, branches, primary, fromGit, _repository);
-            setup.Execute(progress.Report);
-        });
-
-        if (_repository == null)
-        {
-            ClearTarget();
-        }
-        else
-        {
-            await LoadRepositoryAsync(path);
-        }
-
-        Report("配置完成。");
     }
 
     private async void Settings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(_tools);
+        var dialog = new SettingsWindow(new SettingsViewModel(_model.Tools));
         Tools? updated = await dialog.ShowDialog<Tools?>(this);
         if (updated != null)
         {
-            _tools = updated;
+            _model.Tools = updated;
         }
     }
 
     private async void Export(object? sender, RoutedEventArgs e)
     {
-        Branch[] branches = Lines.Select(row => BranchMappings.ReadBranch(row, Svn, Git, _repository)).ToArray();
-        var dialog = new ExportWindow(_tools, _repository, Value(Location), branches, PrimaryBranch, CreateFromGit);
+        var dialog = new ExportWindow(_model.CreateExport());
         string? file = await dialog.ShowDialog<string?>(this);
         if (file != null)
         {
-            Report($"已导出 {file}");
+            _model.ScriptSaved(file);
         }
     }
 }

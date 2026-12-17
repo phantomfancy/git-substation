@@ -1,31 +1,45 @@
 using Eto.Drawing;
 using Eto.Forms;
-using GitSubstation.Core;
-using static GitSubstation.EtoGui.UiLanguage;
+using GitSubstation.Desktop;
 
 namespace GitSubstation.EtoGui;
 
 internal sealed class ExportDialog : Dialog<string?>
 {
-    private readonly DropDown _format = new();
-    private readonly CheckBox _portable = new() { Text = Translate("Use PATH", "从 PATH 查找工具") };
-    private readonly CheckBox _rebuild = new() { Text = Translate("Rebuild on another PC", "换机重建") };
+    private readonly ExportViewModel _model;
+    private readonly CheckBox _portable = new() { Text = Strings.UsePath };
+    private readonly CheckBox _rebuild = new() { Text = Strings.Rebuild };
     private readonly TextBox _destination = new()
     {
-        PlaceholderText = Translate("New repository path", "新仓库路径"),
+        PlaceholderText = Strings.Destination,
         Visible = false
     };
+    private readonly DropDown _format = new();
     private readonly TextArea _preview = new() { ReadOnly = true, Wrap = false, Font = Fonts.Monospace(11) };
     private readonly Label _status = new();
-    private readonly Button _save = new() { Text = Translate("Save…", "保存…"), Enabled = false };
-    private readonly List<CheckBox> _branches = [];
-    // Eto normalizes line endings in TextArea. Save the original script.
-    private string _script = "";
-    private string Format => _format.SelectedValue as string ?? "ps1";
+    private readonly Button _save = new() { Text = Strings.SaveAs, Enabled = false };
 
-    public ExportDialog(Tools tools, Repository? repository, string path, Branch[] branches, string primary, bool fromGit)
+    public ExportDialog(ExportViewModel model)
     {
-        Title = Translate("Export Script", "导出脚本");
+        _model = model;
+        InitializeComponent();
+    }
+
+    private void SaveScript(object? sender, EventArgs e)
+    {
+        // 只把用户选择的文件路径交给 ViewModel，不能从文本框取回脚本。
+        string format = _model.Format;
+        using var dialog = new SaveFileDialog { FileName = $"setup.{format}" };
+        dialog.Filters.Add(new FileFilter(format, "." + format));
+        if (dialog.ShowDialog(this) == DialogResult.Ok && _model.Save(dialog.FileName))
+        {
+            Close(dialog.FileName);
+        }
+    }
+
+    private void InitializeComponent()
+    {
+        Title = Strings.ExportTitle;
         Resizable = true;
         AutoSize = false;
         Size = new Size(780, 460);
@@ -33,107 +47,55 @@ internal sealed class ExportDialog : Dialog<string?>
         int gap = (int)Math.Round(8 * LogicalPixelSize);
         Padding = new Padding(gap * 2, gap + gap / 2);
         _format.DataStore = new[] { "ps1", "bat", "sh" };
-        _format.SelectedValue = tools.ScriptFormat;
-        _destination.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        _format.SelectedValue = _model.Format;
+        _format.SelectedIndexChanged += (_, _) => _model.Format = (string)_format.SelectedValue;
+        _destination.TextBinding.Bind(_model, vm => vm.Destination);
+        _portable.CheckedChanged += (_, _) => _model.Portable = _portable.Checked == true;
+        _preview.TextBinding.Bind(_model, vm => vm.Script, DualBindingMode.OneWay);
+        _status.TextBinding.Bind(_model, vm => vm.Status, DualBindingMode.OneWay);
+        _save.Bind(button => button.Enabled, _model, vm => vm.CanSave, DualBindingMode.OneWay);
 
-        var generate = new Button { Text = Translate("Preview", "生成预览") };
+        var generate = new Button { Command = _model.GeneratePreviewCommand, Text = Strings.Preview };
         var layout = new StackLayout { Spacing = gap, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        _rebuild.Visible = repository != null;
+        _rebuild.Visible = _model.CanRebuild;
         layout.Items.Add(TableLayout.Horizontal(gap * 2, _format, _portable, _rebuild, null, generate));
-        if (repository != null)
+
+        if (_model.CanRebuild)
         {
-            var choices = new StackLayout { Spacing = gap, Padding = new Padding(gap) };
-            foreach (Branch branch in branches)
+            var options = new StackLayout { Spacing = gap, Padding = new Padding(gap) };
+            foreach (ExportBranch choice in _model.Choices)
             {
-                var check = new CheckBox { Text = branch.Local, Checked = branch.Svn != null || branch.Git != null };
-                check.CheckedChanged += Changed;
-                _branches.Add(check);
-                choices.Items.Add(check);
+                var option = new CheckBox
+                {
+                    Text = choice.Branch.Local,
+                    Checked = choice.Selected
+                };
+                option.CheckedChanged += (_, _) => choice.Selected = option.Checked == true;
+                options.Items.Add(option);
             }
 
-            var scroll = new Scrollable { Content = choices, Height = 90, Visible = false };
+            var choices = new Scrollable { Content = options, Height = 90, Visible = false };
             _rebuild.CheckedChanged += (_, _) =>
             {
-                scroll.Visible = _destination.Visible = _rebuild.Checked == true;
+                _model.Rebuild = _rebuild.Checked == true;
+                choices.Visible = _model.Rebuild;
+                _destination.Visible = choices.Visible;
             };
             layout.Items.Add(_destination);
-            layout.Items.Add(scroll);
+            layout.Items.Add(choices);
         }
 
         layout.Items.Add(new StackLayoutItem(_preview, true));
         layout.Items.Add(TableLayout.Horizontal(gap, new TableCell(_status, true), _save));
         Content = layout;
 
-        _rebuild.CheckedChanged += Changed;
-        _destination.TextChanged += Changed;
-        _format.SelectedIndexChanged += Changed;
-        _portable.CheckedChanged += Changed;
-        _save.Click += Save;
-        generate.Click += async (_, _) =>
+        _model.PropertyChanged += (_, e) =>
         {
-            bool rebuild = _rebuild.Checked == true;
-            string target = rebuild ? _destination.Text.Trim() : path;
-            Branch[] selected = rebuild ? branches.Where((_, i) => _branches[i].Checked == true).ToArray() : branches;
-            string first = rebuild && !selected.Any(branch => branch.Local == primary)
-                ? selected.FirstOrDefault()?.Local ?? "" : primary;
-            Content.Enabled = false;
-            _status.Text = Translate("Generating…", "正在生成…");
-            _save.Enabled = false;
-            try
+            if (e.PropertyName == nameof(ExportViewModel.IsBusy) && !IsDisposed)
             {
-                var core = new GitSvnConfigurator(tools);
-                Setup setup = await Task.Run(() => core.Configure(target, selected, first,
-                    fromGit || rebuild, rebuild ? null : repository));
-                if (IsDisposed)
-                {
-                    return;
-                }
-                _script = setup.Script(Format, _portable.Checked == true ? new Tools() : null);
-                _preview.Text = _script;
-                _save.Enabled = true;
-                _status.Text = "";
-            }
-            catch (Exception ex)
-            {
-                if (!IsDisposed)
-                {
-                    _status.Text = ex.Message;
-                }
-            }
-            finally
-            {
-                if (!IsDisposed)
-                {
-                    Content.Enabled = true;
-                }
+                Content.Enabled = !_model.IsBusy;
             }
         };
-    }
-
-    private void Changed(object? sender, EventArgs e)
-    {
-        _save.Enabled = false;
-        _preview.Text = _script = "";
-        _status.Text = "";
-    }
-
-    private void Save(object? sender, EventArgs e)
-    {
-        using var dialog = new SaveFileDialog { FileName = $"setup.{Format}" };
-        dialog.Filters.Add(new FileFilter(Format, "." + Format));
-        if (dialog.ShowDialog(this) != DialogResult.Ok)
-        {
-            return;
-        }
-
-        try
-        {
-            Setup.Save(dialog.FileName, _script, Format);
-            Close(dialog.FileName);
-        }
-        catch (Exception ex)
-        {
-            _status.Text = ex.Message;
-        }
+        _save.Click += SaveScript;
     }
 }

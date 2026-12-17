@@ -1,18 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GitSubstation.Desktop" x:DataType="vm:BranchRowViewModel"
              x:Class="GitSubstation.Avalonia.BranchLine">
   <Grid ColumnDefinitions="46,1.1*,1.65*,1.1*,1.3*,32" ColumnSpacing="8">
     <RadioButton x:Name="Primary" GroupName="primary" VerticalAlignment="Center"/>
-    <TextBox Grid.Column="1" x:Name="Local" PlaceholderText="本地分支"/>
+    <TextBox Grid.Column="1" x:Name="Local" Text="{CompiledBinding LocalName, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.LocalBranch}"/>
     <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="3">
-      <TextBox x:Name="SvnBranch" PlaceholderText="SVN 分支" ToolTip.Tip="清空解除 SVN 关联"/>
+      <TextBox x:Name="SvnBranch" Text="{CompiledBinding SvnPath, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.SvnBranch}" ToolTip.Tip="{x:Static vm:Strings.ClearSvn}"/>
       <Button Grid.Column="1" x:Name="PickSvn" Classes="small" Content="…"/>
     </Grid>
-    <TextBox Grid.Column="3" x:Name="Tracking" PlaceholderText="svn/分支名"/>
+    <TextBox Grid.Column="3" x:Name="Tracking" Text="{CompiledBinding TrackingRef, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.TrackingHint}"/>
     <Grid Grid.Column="4" ColumnDefinitions="*,Auto" ColumnSpacing="3">
-      <TextBox x:Name="Upstream" PlaceholderText="可选" ToolTip.Tip="清空解除 Git 上游"/>
+      <TextBox x:Name="Upstream" Text="{CompiledBinding GitName, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.Optional}" ToolTip.Tip="{x:Static vm:Strings.ClearGit}"/>
       <Button Grid.Column="1" x:Name="PickGit" Classes="small" Content="…"/>
     </Grid>
-    <Button Grid.Column="5" Classes="small" x:Name="Remove" Content="×" ToolTip.Tip="移除此行"/>
+    <Button Grid.Column="5" Classes="small" x:Name="Remove" Content="×" ToolTip.Tip="{x:Static vm:Strings.RemoveRow}"/>
   </Grid>
 </UserControl>

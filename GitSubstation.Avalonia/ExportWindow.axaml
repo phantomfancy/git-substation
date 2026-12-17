@@ -1,28 +1,38 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="GitSubstation.Avalonia.ExportWindow" Title="导出脚本" Width="820" Height="620"
+        xmlns:vm="using:GitSubstation.Desktop" x:DataType="vm:ExportViewModel"
+        x:Class="GitSubstation.Avalonia.ExportWindow" Title="{x:Static vm:Strings.ExportTitle}" IsEnabled="{CompiledBinding !IsBusy}" Width="820" Height="620"
         MinWidth="620" MinHeight="410" WindowStartupLocation="CenterOwner">
   <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-    <StackPanel Spacing="10" x:Name="Existing">
+    <StackPanel Spacing="10" x:Name="Existing" IsVisible="{CompiledBinding CanRebuild}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-        <CheckBox x:Name="Rebuild" Content="换机重建"/>
-        <TextBox Grid.Column="1" x:Name="Destination" PlaceholderText="新仓库路径" IsVisible="{CompiledBinding #Rebuild.IsChecked}"/>
+        <CheckBox x:Name="Rebuild" IsChecked="{CompiledBinding Rebuild, Mode=TwoWay}" Content="{x:Static vm:Strings.Rebuild}"/>
+        <TextBox Grid.Column="1" x:Name="Destination" Text="{CompiledBinding Destination, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.Destination}" IsVisible="{CompiledBinding Rebuild}"/>
       </Grid>
-      <ScrollViewer MaxHeight="100" IsVisible="{CompiledBinding #Rebuild.IsChecked}">
-        <WrapPanel x:Name="Branches"/>
+      <ScrollViewer MaxHeight="100" IsVisible="{CompiledBinding Rebuild}">
+        <ItemsControl ItemsSource="{CompiledBinding Choices}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ExportBranch">
+              <CheckBox Content="{CompiledBinding Branch.Local}" IsChecked="{CompiledBinding Selected, Mode=TwoWay}" Margin="0,0,14,0"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </ScrollViewer>
     </StackPanel>
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-      <ComboBox x:Name="Format" MinWidth="100"/>
-      <CheckBox Grid.Column="1" x:Name="Portable" Content="从 PATH 查找工具"/>
-      <Button Grid.Column="2" Content="生成预览" Click="Preview"/>
+      <ComboBox x:Name="Format" SelectedItem="{CompiledBinding Format, Mode=TwoWay}" MinWidth="100"/>
+      <CheckBox Grid.Column="1" x:Name="Portable" IsChecked="{CompiledBinding Portable, Mode=TwoWay}" Content="{x:Static vm:Strings.UsePath}"/>
+      <Button Grid.Column="2" Content="{x:Static vm:Strings.Preview}" Command="{CompiledBinding GeneratePreviewCommand}"/>
     </Grid>
-    <TextBox Grid.Row="2" x:Name="Script" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="13"
+    <TextBox Grid.Row="2" x:Name="Script" Text="{CompiledBinding Script, Mode=OneWay}" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="13"
              AcceptsReturn="True" IsReadOnly="True" TextWrapping="NoWrap"
              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBlock x:Name="Status" Classes="label" TextWrapping="Wrap" MaxLines="4"/>
-      <Button Grid.Column="1" x:Name="SaveButton" IsEnabled="False" Content="保存…" Classes="primary" Click="Save"/>
+      <TextBlock x:Name="Status" Text="{CompiledBinding Status}" Classes="label" TextWrapping="Wrap" MaxLines="4"/>
+      <Button Grid.Column="1" x:Name="SaveButton" IsEnabled="{CompiledBinding CanSave}" Content="{x:Static vm:Strings.SaveAs}" Classes="primary" Click="Save"/>
     </Grid>
   </Grid>
 </Window>

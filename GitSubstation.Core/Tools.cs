@@ -38,16 +38,11 @@ public sealed record Tools
     internal static string ExecutablePath(string path) =>
         Path.GetFileName(path) == path ? path : Path.GetFullPath(path, AppContext.BaseDirectory);
 
-    internal Command Command(bool gitSvn, params string[] args)
+    internal Command GitCommand(params string[] args)
     {
-        if (!gitSvn)
+        if (args[0] != "svn" || GitSvn == "")
         {
             return new Command(Git, args);
-        }
-
-        if (GitSvn == "")
-        {
-            return new Command(Git, ["svn", .. args]);
         }
 
         // Git for Windows matches a forward-slash exec path to locate its Perl libraries.
@@ -55,10 +50,10 @@ public sealed record Tools
         if (Path.GetFileName(path) == "git-svn" && Path.IsPathFullyQualified(path))
         {
             string execPath = Path.GetDirectoryName(path)!.Replace(Path.DirectorySeparatorChar, '/');
-            return new Command(Git, ["--exec-path=" + execPath, "svn", .. args]);
+            return new Command(Git, ["--exec-path=" + execPath, .. args]);
         }
 
-        return new Command(GitSvn, args);
+        return new Command(GitSvn, args[1..]);
     }
 
     public string Versions()
@@ -76,7 +71,7 @@ public sealed record Tools
             }
         }
 
-        Command gitSvn = Command(true, "--version");
+        Command gitSvn = GitCommand("svn", "--version");
         string path = ExecutablePath(GitSvn);
         if (path == "")
         {
@@ -149,9 +144,7 @@ internal record Command(string Program, string[] Args, Encoding? ErrorEncoding =
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            throw new InvalidOperationException(GitSvnConfigurator.Message(
-                $"Cannot start '{File}' in '{info.WorkingDirectory}' (OS error {ex.NativeErrorCode}).",
-                $"无法在“{info.WorkingDirectory}”中启动“{File}”（系统错误 {ex.NativeErrorCode}）。"), ex);
+            throw new InvalidOperationException(string.Format(Errors.ProcessStartFailed, File, info.WorkingDirectory, ex.NativeErrorCode), ex);
         }
 
         // Drain stderr while svn log streams its XML to the reader.

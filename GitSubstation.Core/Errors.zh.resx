@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="MissingDestination" xml:space="preserve"><value>请选择仓库目录和分支。</value></data>
+  <data name="DuplicateBranch" xml:space="preserve"><value>本地分支名重复。</value></data>
+  <data name="MissingPrimary" xml:space="preserve"><value>请选择默认分支。</value></data>
+  <data name="HistoryMismatch" xml:space="preserve"><value>{0} 的历史与目标 SVN 分支不匹配，请从 SVN 新建分支。</value></data>
+  <data name="MissingSource" xml:space="preserve"><value>{0} 缺少分支来源。</value></data>
+  <data name="MappingInUse" xml:space="preserve"><value>{0} 还被其他本地分支使用。</value></data>
+  <data name="InvalidRemote" xml:space="preserve"><value>请填写有效的远端名和地址 {0}</value></data>
+  <data name="UrlCredentials" xml:space="preserve"><value>请移除 URL 中的登录信息，使用本机凭据管理器。</value></data>
+  <data name="RemoteUrlMismatch" xml:space="preserve"><value>SVN 远端 {0} 已有其他地址，请使用新的远端名。</value></data>
+  <data name="GitRefConflict" xml:space="preserve"><value>SVN 引用 {0} 与 Git 远端重名。</value></data>
+  <data name="DuplicateMapping" xml:space="preserve"><value>SVN 分支或引用已关联其他映射 {0}</value></data>
+  <data name="RelativePathRequired" xml:space="preserve"><value>SVN 分支请填写相对路径。</value></data>
+  <data name="RefExists" xml:space="preserve"><value>{0} 引用已存在，请选择新名称。</value></data>
+  <data name="InvalidName" xml:space="preserve"><value>无效名称 {0}</value></data>
+  <data name="DirectoryNotEmpty" xml:space="preserve"><value>新仓库目录非空，请选择空目录或打开已有仓库。</value></data>
+  <data name="InvalidScriptArgument" xml:space="preserve"><value>脚本参数不能包含换行或空字符。</value></data>
+  <data name="InvalidBatchArgument" xml:space="preserve"><value>BAT 参数不能包含双引号。</value></data>
+  <data name="UnknownFormat" xml:space="preserve"><value>脚本格式为 ps1、bat 或 sh。</value></data>
+  <data name="ProcessStartFailed" xml:space="preserve"><value>无法在“{1}”中启动“{0}”（系统错误 {2}）。</value></data>
+</root>

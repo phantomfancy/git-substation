@@ -41,32 +41,33 @@ try
 
     Tools tools = Tools.Load();
     string action = args[0];
-    if (action == "tools")
-    {
-        ConfigureTools(tools);
-        return 0;
-    }
-
     var configurator = new GitSvnConfigurator(tools);
-    string target = NextArgument();
     switch (action)
     {
+        case "tools":
+            ConfigureTools(tools);
+            break;
         case "list-svn":
-            ListSvnBranches(configurator, target);
+            ListSvnBranches(configurator, NextArgument());
             break;
         case "list-git":
-            foreach (string name in configurator.ListGit(target))
+            foreach (string name in configurator.ListGit(NextArgument()))
             {
                 Console.WriteLine(name);
             }
             break;
         case "show":
-            ShowRepository(configurator.Open(target));
+            ShowRepository(configurator.Open(NextArgument()));
             break;
         case "new":
+            ConfigureRepository(configurator, NextArgument());
+            break;
         case "edit":
+            string directory = NextArgument();
+            ConfigureRepository(configurator, directory, configurator.Open(directory));
+            break;
         case "rebuild":
-            ConfigureRepository(configurator, action, target);
+            Rebuild(configurator, configurator.Open(NextArgument()));
             break;
         default:
             throw new ArgumentException(Help);
@@ -156,20 +157,17 @@ static Remote ResolveRemote(List<Remote>? remotes, string? name, string? url, st
     return new Remote(name ?? existing?.Name ?? defaultName, url ?? existing?.Url ?? "");
 }
 
-void ConfigureRepository(GitSvnConfigurator configurator, string action, string target)
+void ConfigureRepository(GitSvnConfigurator configurator, string target, Repository? repository = null)
 {
-    Repository? repository = action == "new" ? null : configurator.Open(target);
     string? svnUrl = null;
     string? gitUrl = null;
     string? svnName = null;
     string? gitName = null;
     string? exportPath = null;
     string? primary = null;
-    string? destination = null;
     bool fromGit = false;
     bool fromHistory = false;
     bool portable = false;
-    var selectedNames = new List<string>();
     var branchArguments = new List<(string Local, string Path, string Tracking, string Git)>();
 
     while (argumentIndex < args.Length)
@@ -199,7 +197,11 @@ void ConfigureRepository(GitSvnConfigurator configurator, string action, string 
                 primary = NextArgument();
                 break;
             case "--branch":
-                branchArguments.Add((NextArgument(), NextArgument(), NextArgument(), NextArgument()));
+                string localName = NextArgument();
+                string svnPath = NextArgument();
+                string svnRef = NextArgument();
+                string gitBranchName = NextArgument();
+                branchArguments.Add((localName, svnPath, svnRef, gitBranchName));
                 break;
             case "--export":
                 exportPath = NextArgument();
@@ -207,92 +209,116 @@ void ConfigureRepository(GitSvnConfigurator configurator, string action, string 
             case "--portable":
                 portable = true;
                 break;
-            case "--to":
-                destination = NextArgument();
-                break;
-            case "--only":
-                selectedNames.Add(NextArgument());
-                break;
             default:
                 throw new ArgumentException($"Unknown option: {option}");
         }
     }
 
     var branches = new List<Branch>();
-    if (action == "rebuild")
+    Remote svn = ResolveRemote(repository?.SvnRemotes, svnName, svnUrl, "svn");
+    Remote git = ResolveRemote(repository?.GitRemotes, gitName, gitUrl, "origin");
+    if (fromHistory)
     {
-        if (destination == null || exportPath == null)
+        if (repository == null || branchArguments.Count > 0)
         {
-            throw new ArgumentException("rebuild requires --to and --export.");
+            throw new ArgumentException("Use edit DIR --svn URL --from-history without --branch.");
         }
 
-        target = destination;
-        branches.AddRange(repository!.Branches.Where(branch => selectedNames.Count == 0 || selectedNames.Contains(branch.Local)));
-        if (selectedNames.Except(branches.Select(branch => branch.Local)).Any())
+        branches.AddRange(repository.FromHistory(svn));
+        if (branches.Count == 0)
+        {
+            throw new ArgumentException("No SVN history matches this URL.");
+        }
+    }
+
+    foreach (var (local, path, tracking, upstream) in branchArguments)
+    {
+        SvnBranch? svnBranch = null;
+        if (path != "-")
+        {
+            // “=” 明确要求以本地分支命名，不能按 SVN 路径推导。
+            string trackingRef = tracking == "=" ? SvnBranch.TrackingFor(local) : tracking;
+            svnBranch = SvnBranch.FromPath(svn, path, trackingRef);
+        }
+
+        GitBranch? gitBranch = null;
+        if (upstream != "-")
+        {
+            string branchName = upstream == "=" ? local : upstream;
+            gitBranch = new GitBranch(git, branchName);
+        }
+
+        branches.Add(new Branch(local, svnBranch, gitBranch));
+    }
+
+    Setup setup = configurator.Configure(target, branches, primary, fromGit, repository);
+    if (exportPath != null)
+    {
+        Export(setup, exportPath, portable);
+        return;
+    }
+
+    setup.Execute(Console.WriteLine);
+    Console.WriteLine("Configuration complete.");
+}
+
+void Rebuild(GitSvnConfigurator configurator, Repository repository)
+{
+    string? destination = null;
+    string? exportPath = null;
+    string? primary = null;
+    bool portable = false;
+    var selected = new HashSet<string>();
+
+    while (argumentIndex < args.Length)
+    {
+        string option = NextArgument();
+        switch (option)
+        {
+            case "--to":
+                destination = NextArgument();
+                break;
+            case "--only":
+                selected.Add(NextArgument());
+                break;
+            case "--default":
+                primary = NextArgument();
+                break;
+            case "--export":
+                exportPath = NextArgument();
+                break;
+            case "--portable":
+                portable = true;
+                break;
+            default:
+                throw new ArgumentException($"Unknown option: {option}");
+        }
+    }
+
+    if (destination == null || exportPath == null)
+    {
+        throw new ArgumentException("rebuild requires --to and --export.");
+    }
+
+    List<Branch> branches = repository.Branches;
+    if (selected.Count > 0)
+    {
+        branches = branches.FindAll(branch => selected.Contains(branch.Local));
+        if (branches.Count != selected.Count)
         {
             throw new ArgumentException("A selected branch does not exist.");
         }
-
-        fromGit = true;
-    }
-    else
-    {
-        Remote svn = ResolveRemote(repository?.SvnRemotes, svnName, svnUrl, "svn");
-        Remote git = ResolveRemote(repository?.GitRemotes, gitName, gitUrl, "origin");
-        if (fromHistory)
-        {
-            if (repository == null || branchArguments.Count > 0)
-            {
-                throw new ArgumentException("Use edit DIR --svn URL --from-history without --branch.");
-            }
-
-            branches.AddRange(repository.FromHistory(svn));
-            if (branches.Count == 0)
-            {
-                throw new ArgumentException("No SVN history matches this URL.");
-            }
-        }
-
-        foreach (var (local, path, tracking, upstream) in branchArguments)
-        {
-            SvnBranch? svnBranch = null;
-            if (path != "-")
-            {
-                string svnPath = path == "." ? "" : path;
-                string trackingRef = tracking == "=" ? "svn/" + local : tracking;
-                svnBranch = new SvnBranch(svn, svnPath, trackingRef);
-            }
-
-            GitBranch? gitBranch = null;
-            if (upstream != "-")
-            {
-                string branchName = upstream == "=" ? local : upstream;
-                gitBranch = new GitBranch(git, branchName);
-            }
-
-            branches.Add(new Branch(local, svnBranch, gitBranch));
-        }
     }
 
-    if (primary == null)
-    {
-        bool keepCurrent = repository != null &&
-            (action == "edit" || branches.Any(branch => branch.Local == repository.Current));
-        primary = keepCurrent ? repository!.Current : branches.FirstOrDefault()?.Local ?? "";
-    }
+    // --only 是对原仓库的筛选条件，--default 是用户明确指定的目标分支。
+    Setup setup = configurator.Rebuild(destination, branches, repository.Current, primary);
+    Export(setup, exportPath, portable);
+}
 
-    Repository? existing = action == "edit" ? repository : null;
-    Setup setup = configurator.Configure(target, branches, primary, fromGit, existing);
-    if (exportPath != null)
-    {
-        string format = Path.GetExtension(exportPath).TrimStart('.').ToLowerInvariant();
-        string script = setup.Script(format, portable ? new Tools() : null);
-        Console.Write(script);
-        Setup.Save(exportPath, script, format);
-    }
-    else
-    {
-        setup.Execute(Console.WriteLine);
-        Console.WriteLine("Configuration complete.");
-    }
+static void Export(Setup setup, string path, bool portable)
+{
+    string format = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+    string script = setup.Script(format, portable ? new Tools() : null);
+    Console.Write(script);
+    Setup.Save(path, script, format);
 }

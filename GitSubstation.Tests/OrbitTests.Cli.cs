@@ -1,5 +1,6 @@
 using System.Reflection;
 using GitSubstation.Core;
+using GitSubstation.Desktop;
 using Xunit;
 
 namespace GitSubstation.Tests;
@@ -36,7 +37,7 @@ public sealed partial class OrbitTests
     }
 
     [Fact]
-    public void CliRoundTrip()
+    public void ListProjectBranches()
     {
         string url = CreateProject(
             "trunk", "branches/pilot", "branches/edge", "tags/v1", "docs", "trunk/src", "branches/pilot/src");
@@ -48,8 +49,12 @@ public sealed partial class OrbitTests
         Assert.Equal(".", Cli("list-svn", $"{url}/docs"));
         Assert.Equal("", Cli("list-svn", $"{url}/tags/v1"));
         Assert.Equal("", Cli("list-svn", $"{url}/docs/source.txt"));
+    }
 
-        // Adding a mapping must not move the branches already imported from SVN.
+    [Fact]
+    public void AddMappingWithoutMovingExistingBranches()
+    {
+        string url = CreateProject("trunk", "branches/pilot", "branches/edge");
         const string station = "first station";
         Cli("new", station, "--svn", url,
             "--branch", "main", "trunk", "=", "-",
@@ -59,6 +64,20 @@ public sealed partial class OrbitTests
         Cli("edit", station, "--branch", "edge", "branches/edge", "=", "-");
         Assert.Equal(trunk, Git(station, "rev-parse", "main"));
         Assert.Equal(pilot, Git(station, "rev-parse", "pilot"));
+        Assert.Equal(Git(station, "rev-parse", "svn/edge"), Git(station, "rev-parse", "edge"));
+    }
+
+    [Fact]
+    public void RestoreFromGitAndCommitToSvn()
+    {
+        string url = CreateProject("trunk", "branches/pilot", "branches/edge");
+        const string station = "first station";
+        Cli("new", station, "--svn", url,
+            "--branch", "main", "trunk", "=", "-",
+            "--branch", "pilot", "branches/pilot", "=", "-",
+            "--branch", "edge", "branches/edge", "=", "-");
+        string trunk = Git(station, "rev-parse", "main");
+        string pilot = Git(station, "rev-parse", "pilot");
         string edge = Git(station, "rev-parse", "edge");
         Git(station, "commit", "--allow-empty", "-m", "Keep Git-only change");
         string tip = Git(station, "rev-parse", "main");
@@ -104,7 +123,14 @@ public sealed partial class OrbitTests
         }
 
         AssertBranches(repo);
-        Cli("show", repo);
+        Assert.Contains("svn/central", Cli("show", repo));
+        string subset = Cli("rebuild", repo, "--only", "dev", "--to", "subset", "--export", "subset.sh");
+        Assert.Contains("git init -b dev", subset);
+        Assert.Contains("svn/stage", subset);
+        Assert.DoesNotContain("svn/central", subset);
+        Assert.DoesNotContain("svn/check", subset);
+        Assert.False(Directory.Exists(Path.Combine(_workspace.FullName, "subset")));
+
         Rebuild("ps1", "pwsh", "-NoProfile", "-File");
         if (OperatingSystem.IsWindows())
         {
@@ -116,8 +142,55 @@ public sealed partial class OrbitTests
             : "bash";
         Rebuild("sh", bash);
 
-        // Recover the mapping from git-svn-id, then unlink and reattach it.
-        Run("git", "clone", mirror, "plain");
+        // Verify that dcommit reaches the intended SVN branch.
+        Git(repo, "switch", "dev");
+        Git(repo, "svn", "rebase");
+        File.WriteAllText(Path.Combine(_workspace.FullName, repo, "round-trip.txt"), "Orbit\n");
+        Git(repo, "add", "round-trip.txt");
+        Git(repo, "commit", "-m", "Verify edge round trip");
+        Git(repo, "svn", "dcommit");
+        Assert.Equal("Orbit", Run("svn", "cat", $"{url}/branches/edge/round-trip.txt"));
+        Assert.Equal("2", Run("svn", "info", "--show-item", "revision", url));
+    }
+
+    [Fact]
+    public async Task CliAndDesktopRebuildTheSameSelection()
+    {
+        // 给同一份本地 Git 仓库设置上游。只生成脚本，不访问远端。
+        CreateGitRemote();
+        Git("remote", "remote", "add", "origin", "https://example.invalid/mirror.git");
+        foreach (string name in new[] { "main", "next" })
+        {
+            Git("remote", "config", $"branch.{name}.remote", "origin");
+            Git("remote", "config", $"branch.{name}.merge", $"refs/heads/{name}");
+        }
+
+        string script = Cli("rebuild", "remote", "--only", "next", "--to", "copy", "--portable", "--export", "copy.sh");
+        var model = new MainViewModel();
+        await model.OpenAsync(Path.Combine(_workspace.FullName, "remote"));
+        ExportViewModel export = model.CreateExport();
+        export.Format = "sh";
+        export.Destination = "copy";
+        export.Rebuild = true;
+        export.Portable = true;
+        export.Choices.Single(choice => choice.Branch.Local == "main").Selected = false;
+        await export.GeneratePreviewAsync();
+
+        Assert.True(export.CanSave, export.Status);
+        Assert.Contains("git init -b next", script);
+        Assert.Equal(script, export.Script.TrimEnd('\n'));
+    }
+
+    [Fact]
+    public void RestoreUnlinkAndReattachSvnHistory()
+    {
+        string url = CreateProject("trunk");
+        Cli("new", "source", "--svn", url, "--branch", "main", "trunk", "=", "-");
+        string trunk = Git("source", "rev-parse", "main");
+        Git("source", "commit", "--allow-empty", "-m", "Keep Git-only change");
+        string tip = Git("source", "rev-parse", "main");
+
+        Run("git", "clone", "source", "plain");
         Cli("edit", "plain", "--svn", url, "--from-history");
         Assert.Equal(trunk, Git("plain", "rev-parse", "svn/main"));
         Assert.Equal(tip, Git("plain", "rev-parse", "main"));
@@ -133,16 +206,6 @@ public sealed partial class OrbitTests
             Assert.Equal(tip, Git("plain", "rev-parse", "main"));
             Assert.Equal("trunk:refs/remotes/svn/main", Git("plain", "config", "--get-all", "svn-remote.svn.fetch"));
         }
-
-        // Verify that dcommit reaches the intended SVN branch.
-        Git(repo, "switch", "dev");
-        Git(repo, "svn", "rebase");
-        File.WriteAllText(Path.Combine(_workspace.FullName, repo, "round-trip.txt"), "Orbit\n");
-        Git(repo, "add", "round-trip.txt");
-        Git(repo, "commit", "-m", "Verify edge round trip");
-        Git(repo, "svn", "dcommit");
-        Assert.Equal("Orbit", Run("svn", "cat", $"{url}/branches/edge/round-trip.txt"));
-        Assert.Equal("2", Run("svn", "info", "--show-item", "revision", url));
     }
 
     [Fact]

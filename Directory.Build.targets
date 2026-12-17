@@ -1,4 +1,9 @@
 <Project>
+  <!-- Visual Studio skips resource generation during design-time builds, so generate strongly typed resource classes before compilation for IntelliSense -->
+  <Target Name="GenerateDesignTimeResourceClasses" BeforeTargets="BeforeCompile"
+          Condition="'$(DesignTimeBuild)' == 'true' And '@(EmbeddedResource->HasMetadata('StronglyTypedLanguage'))' != ''"
+          DependsOnTargets="PrepareResourceNames;ResGen" />
+
   <!-- SkiaSharp and HarfBuzzSharp package native debug symbols as runtime assets. -->
   <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ResolvePackageAssets">
     <ItemGroup>

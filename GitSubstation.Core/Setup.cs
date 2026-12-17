@@ -5,20 +5,20 @@ namespace GitSubstation.Core;
 
 public sealed class Setup(string directory, bool isNew, Tools tools)
 {
-    private readonly List<(bool GitSvn, string[] Args)> _commands = [];
+    private readonly List<string[]> _commands = [];
 
-    internal void Git(params string[] args) => _commands.Add((false, args));
+    internal void Git(params string[] args) => _commands.Add(args);
 
     // git-svn increments the lower bound when following a copy back to its parent.
     internal void FetchSvn(string remote, long? firstRevision)
     {
         if (firstRevision > 1)
         {
-            _commands.Add((true, ["fetch", "-r", $"{firstRevision - 1}:HEAD", remote]));
+            Git("svn", "fetch", "-r", $"{firstRevision - 1}:HEAD", remote);
         }
         else
         {
-            _commands.Add((true, ["fetch", remote]));
+            Git("svn", "fetch", remote);
         }
     }
 
@@ -26,17 +26,15 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
     {
         if (isNew && Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
         {
-            throw new IOException(GitSvnConfigurator.Message(
-                "The target directory is not empty. Choose an empty directory or open the existing repository.",
-                "新仓库目录非空，请选择空目录或打开已有仓库。"));
+            throw new IOException(Errors.DirectoryNotEmpty);
         }
 
-        foreach (var (gitSvn, args) in _commands)
+        foreach (string[] args in _commands)
         {
-            Command command = tools.Command(gitSvn, args);
-            progress?.Invoke((gitSvn ? "git svn " : "git ") + args[0]);
-            bool initialize = !gitSvn && args[0] == "init";
-            command.Run(initialize ? null : directory);
+            string operation = args[0] == "svn" ? "git svn " + args[1] : "git " + args[0];
+            progress?.Invoke(operation);
+            Command command = tools.GitCommand(args);
+            command.Run(args[0] == "init" ? null : directory);
         }
     }
 
@@ -60,9 +58,9 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
         }
 
         Tools scriptTools = paths ?? tools;
-        foreach (var (useGitSvn, args) in _commands)
+        foreach (string[] args in _commands)
         {
-            Command command = scriptTools.Command(useGitSvn, args);
+            Command command = scriptTools.GitCommand(args);
             string file = Argument(command.File);
             if (format == "ps1" && file.StartsWith('\''))
             {
@@ -71,7 +69,7 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
 
             string line = file + " " + string.Join(" ", command.Args.Select(Argument));
             lines.Add(format == "bat" ? line + " || exit /b 1" : line);
-            if (!useGitSvn && args[0] == "init")
+            if (args[0] == "init")
             {
                 lines.Add(changeDirectory);
             }
@@ -119,9 +117,7 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
     {
         if (value.IndexOfAny(['\r', '\n', '\0']) >= 0)
         {
-            throw new ArgumentException(GitSvnConfigurator.Message(
-                "Script arguments cannot contain newlines or null characters.",
-                "脚本参数不能包含换行或空字符。"));
+            throw new ArgumentException(Errors.InvalidScriptArgument);
         }
 
         return format switch
@@ -129,12 +125,8 @@ public sealed class Setup(string directory, bool isNew, Tools tools)
             "ps1" => "'" + value.Replace("'", "''") + "'",
             "sh" => "'" + value.Replace("'", "'\\''") + "'",
             "bat" when !value.Contains('"') => "\"" + value.Replace("%", "%%") + "\"",
-            "bat" => throw new ArgumentException(GitSvnConfigurator.Message(
-                "BAT arguments cannot contain double quotes.",
-                "BAT 参数不能包含双引号。")),
-            _ => throw new ArgumentException(GitSvnConfigurator.Message(
-                "Choose a script format: ps1, bat or sh.",
-                "脚本格式为 ps1、bat 或 sh。"))
+            "bat" => throw new ArgumentException(Errors.InvalidBatchArgument),
+            _ => throw new ArgumentException(Errors.UnknownFormat)
         };
     }
 

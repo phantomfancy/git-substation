@@ -17,6 +17,7 @@
     <Platform Solution="*|win-x64" Project="win-x64" />
   </Project>
   <Project Path="GitSubstation.Core/GitSubstation.Core.csproj" />
+  <Project Path="GitSubstation.Desktop/GitSubstation.Desktop.csproj" />
   <Project Path="GitSubstation.Eto/GitSubstation.Eto.csproj">
     <Platform Solution="*|linux-arm64" Project="linux-arm64" />
     <Platform Solution="*|linux-x64" Project="linux-x64" />
