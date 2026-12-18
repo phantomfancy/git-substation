@@ -1,5 +1,0 @@
-Git = "git"
-Svn = "svn"
-GitSvn = ""
-Language = "zh"  # zh, en
-# ScriptFormat = "ps1"  # ps1, sh, bat
