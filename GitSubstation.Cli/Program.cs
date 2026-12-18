@@ -81,21 +81,37 @@ string NextArgument(string expected = "argument")
 
 void ConfigureTools(Tools tools)
 {
+    string git = tools.Git;
+    string svn = tools.Svn;
+    string gitSvn = tools.GitSvn;
     while (argumentIndex < args.Length)
     {
         string option = NextArgument();
         string value = NextArgument($"value for {option}");
-        tools = option switch
+        switch (option)
         {
-            "--git-path" => tools with { Git = value },
-            "--svn-path" => tools with { Svn = value },
-            "--git-svn-path" => tools with { GitSvn = value == "-" ? "" : value },
-            "--format" when value is "ps1" or "bat" or "sh" => tools with { ScriptFormat = value },
-            "--format" => throw new ArgumentException("Invalid format. Choose ps1, bat or sh."),
-            _ => throw new ArgumentException($"Unknown tools option: {option}. See gssn tools --help.")
-        };
+            case "--git-path":
+                git = value;
+                break;
+            case "--svn-path":
+                svn = value;
+                break;
+            case "--git-svn-path":
+                gitSvn = value == "-" ? "" : value;
+                break;
+            case "--format":
+                if (value is not ("ps1" or "bat" or "sh"))
+                {
+                    throw new ArgumentException("Invalid format. Choose ps1, bat or sh.");
+                }
+                tools = tools with { ScriptFormat = value };
+                break;
+            default:
+                throw new ArgumentException($"Unknown tools option: {option}. See gssn tools --help.");
+        }
     }
 
+    tools = tools.WithPaths(git, svn, gitSvn);
     Console.WriteLine(tools.Versions());
     if (args.Length > 1)
     {
@@ -196,19 +212,10 @@ static void ShowRepository(Repository repository)
         Console.WriteLine($"{marker}{branch.Local}\t{branch.Svn?.Url}\t{branch.Svn?.Tracking}\t{upstream}\t{candidate}");
     }
 
-    foreach (SvnBranch mapping in repository.Mappings)
+    foreach (SvnBranch mapping in repository.UnassignedSvnMappings)
     {
-        if (!repository.Branches.Any(branch => branch.Svn == mapping))
-        {
-            Console.WriteLine($"-\t{mapping.Url}\t{mapping.Tracking}");
-        }
+        Console.WriteLine($"-\t{mapping.Url}\t{mapping.Tracking}");
     }
-}
-
-static Remote ResolveRemote(List<Remote>? remotes, string? name, string? url, string defaultName)
-{
-    Remote? existing = name == null ? remotes?.FirstOrDefault() : remotes?.Find(remote => remote.Name == name);
-    return new Remote(name ?? existing?.Name ?? defaultName, url ?? existing?.Url ?? "");
 }
 
 void ConfigureRepository(GitSvnConfigurator configurator, string target, Repository? repository = null)
@@ -222,7 +229,7 @@ void ConfigureRepository(GitSvnConfigurator configurator, string target, Reposit
     bool fromGit = false;
     bool fromHistory = false;
     bool portable = false;
-    var branchArguments = new List<(string Local, string Path, string Tracking, string Git)>();
+    var branches = new List<BranchInput>();
 
     while (argumentIndex < args.Length)
     {
@@ -255,7 +262,11 @@ void ConfigureRepository(GitSvnConfigurator configurator, string target, Reposit
                 string svnPath = NextArgument("SVN_BRANCH in --branch");
                 string svnRef = NextArgument("SVN_REF in --branch");
                 string gitBranchName = NextArgument("GIT_BRANCH in --branch");
-                branchArguments.Add((localName, svnPath, svnRef, gitBranchName));
+                // 只解释 CLI 的占位符。远端参数可以出现在 --branch 之后，收齐输入再统一命名。
+                branches.Add(new BranchInput(localName,
+                    svnPath == "-" ? null : svnPath,
+                    svnRef == "=" ? null : svnRef,
+                    gitBranchName switch { "-" => null, "=" => localName, _ => gitBranchName }));
                 break;
             case "--export":
                 exportPath = NextArgument("--export FILE");
@@ -268,44 +279,35 @@ void ConfigureRepository(GitSvnConfigurator configurator, string target, Reposit
         }
     }
 
-    var branches = new List<Branch>();
-    Remote svn = ResolveRemote(repository?.SvnRemotes, svnName, svnUrl, "svn");
-    Remote git = ResolveRemote(repository?.GitRemotes, gitName, gitUrl, "origin");
+    Remote svn = Remote.Resolve(repository?.SvnRemotes, svnName, svnUrl, "svn");
+    Remote git = Remote.Resolve(repository?.GitRemotes, gitName, gitUrl, "origin");
+    Branch[] mappings;
     if (fromHistory)
     {
-        if (repository == null || branchArguments.Count > 0)
+        if (repository == null || branches.Count > 0)
         {
             throw new ArgumentException("Use edit DIR --svn URL --from-history without --branch.");
         }
 
-        branches.AddRange(repository.FromHistory(svn));
-        if (branches.Count == 0)
+        mappings = repository.FromHistory(svn).ToArray();
+        if (mappings.Length == 0)
         {
             throw new ArgumentException("No SVN history matches this URL.");
         }
     }
-
-    foreach (var (local, path, tracking, upstream) in branchArguments)
+    else
     {
-        SvnBranch? svnBranch = null;
-        if (path != "-")
+        // 指定远端时按命令行选择处理，未指定的一侧保留分支原有的远端。
+        var inputs = new BranchMappings(svn, git, repository)
         {
-            // “=” 明确要求以本地分支命名，不能按 SVN 路径推导。
-            string trackingRef = tracking == "=" ? SvnBranch.TrackingFor(local) : tracking;
-            svnBranch = SvnBranch.FromPath(svn, path, trackingRef);
-        }
-
-        GitBranch? gitBranch = null;
-        if (upstream != "-")
-        {
-            string branchName = upstream == "=" ? local : upstream;
-            gitBranch = new GitBranch(git, branchName);
-        }
-
-        branches.Add(new Branch(local, svnBranch, gitBranch));
+            Entries = branches,
+            EditedSvn = svnName == null && svnUrl == null ? repository?.SvnRemotes.FirstOrDefault() : null,
+            EditedGit = gitName == null && gitUrl == null ? repository?.GitRemotes.FirstOrDefault() : null
+        };
+        mappings = inputs.Resolve();
     }
 
-    Setup setup = configurator.Configure(target, branches, primary, fromGit, repository);
+    Setup setup = configurator.Configure(target, mappings, primary, fromGit, repository);
     if (exportPath != null)
     {
         Export(setup, exportPath, portable);

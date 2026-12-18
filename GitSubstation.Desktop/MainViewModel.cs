@@ -183,15 +183,11 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        int count = 0;
-        foreach (Branch branch in Repository.FromHistory(Svn))
+        BranchMappings mappings = CreateMappings();
+        int count = mappings.FillFromHistory();
+        if (count > 0)
         {
-            BranchRowViewModel row = Rows.First(row => row.Original?.Local == branch.Local);
-            if (row.SvnPath.Trim() == "" && branch.Svn != null)
-            {
-                row.SetSvnMapping(branch.Svn);
-                count++;
-            }
+            DisplaySvnMappings(mappings, mappings.Resolve());
         }
         SetStatus(() => count == 0 ? Strings.NoHistory : string.Format(Strings.HistoryFilled, count));
     }

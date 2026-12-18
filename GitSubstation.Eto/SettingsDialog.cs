@@ -29,7 +29,7 @@ internal sealed class SettingsDialog : Dialog<Tools?>
         }
 
         // 文件选择属于平台交互，路径保存策略由两套界面共用。
-        path.Text = SettingsViewModel.ToolPath(dialog.FileName);
+        path.Text = Tools.PortablePath(dialog.FileName);
     }
 
     private void SaveSettings(object? sender, EventArgs e)

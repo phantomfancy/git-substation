@@ -14,7 +14,7 @@ public record SvnBranch(Remote Remote, string Path, string Tracking)
         return new SvnBranch(remote, path == "." ? "" : path, tracking);
     }
 
-    /// <summary>根据明确指定的分支名生成引用。历史恢复与 CLI 的等号简写都采用本地名。</summary>
+    /// <summary>根据给定的分支名生成 SVN 跟踪引用。</summary>
     public static string TrackingFor(string branchName) => "svn/" + branchName;
 
     /// <summary>为 SVN 路径建议一对名称。trunk 默认映射到本地 main，跟踪引用仍是 svn/trunk。</summary>

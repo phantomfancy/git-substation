@@ -14,6 +14,11 @@ public sealed partial class BranchRowViewModel : ObservableObject
     [ObservableProperty] public partial string TrackingRef { get; set; } = "";
     [ObservableProperty] public partial string GitName { get; set; } = "";
 
+    // 用户手改后即使名称恰好与默认值相同，也不再跟随下一次选中的路径。
+    private bool _automaticTracking;
+
+    partial void OnTrackingRefChanged(string value) => _automaticTracking = false;
+
     public BranchRowViewModel(Branch? original = null, string? historyUrl = null)
     {
         Original = original;
@@ -29,10 +34,20 @@ public sealed partial class BranchRowViewModel : ObservableObject
         }
     }
 
-    internal void SetSvnMapping(SvnBranch svn)
+    internal BranchInput ToInput()
+    {
+        string path = SvnPath.Trim();
+        string tracking = TrackingRef.Trim();
+        string git = GitName.Trim();
+        return new BranchInput(LocalName.Trim(), path == "" ? null : path,
+            _automaticTracking || tracking == "" ? null : tracking, git == "" ? null : git);
+    }
+
+    internal void SetSvnMapping(SvnBranch svn, bool automatic = false)
     {
         // 表格用点表示远端根目录，空白则表示解除关联。
         SvnPath = svn.Path == "" ? "." : svn.Path;
         TrackingRef = svn.Tracking;
+        _automaticTracking = automatic;
     }
 }

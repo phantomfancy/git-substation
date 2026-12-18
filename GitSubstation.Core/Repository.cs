@@ -2,13 +2,26 @@ using System.Text.RegularExpressions;
 
 namespace GitSubstation.Core;
 
-public record Remote(string Name, string Url);
+public record Remote(string Name, string Url)
+{
+    /// <summary>按名称查找远端。未指定名称时沿用首个远端，显式输入优先于已保存的值。</summary>
+    public static Remote Resolve(List<Remote>? remotes, string? name, string? url, string defaultName)
+    {
+        Remote? existing = name == null ? remotes?.FirstOrDefault() : remotes?.Find(remote => remote.Name == name);
+        return new Remote(name ?? existing?.Name ?? defaultName, url ?? existing?.Url ?? "");
+    }
+}
 public record SvnBranchInfo(string Path, long? Revision);
 
 public record Repository(string Directory, string Current, List<Branch> Branches,
     List<Remote> GitRemotes, List<Remote> SvnRemotes, List<SvnBranch> Mappings,
     Dictionary<string, string> Candidates, HashSet<string> Refs)
 {
+    /// <summary>已配置 fetch，但没有本地分支关联的 SVN 映射。</summary>
+    public IEnumerable<SvnBranch> UnassignedSvnMappings =>
+        Mappings.Where(mapping => !Branches.Any(branch => branch.Svn == mapping));
+
+    /// <summary>从 git-svn-id 恢复映射，沿用历史恢复的本地分支命名约定。</summary>
     public IEnumerable<Branch> FromHistory(Remote svn)
     {
         string root = GitSvnConfigurator.EncodedUrl(svn.Url).TrimEnd('/');

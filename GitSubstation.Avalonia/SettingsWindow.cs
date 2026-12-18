@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using GitSubstation.Core;
 using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
@@ -28,7 +29,7 @@ internal partial class SettingsWindow : Window
         }
 
         // 三个浏览按钮共用系统文件对话框，Tag 指定要更新的路径。
-        string toolPath = SettingsViewModel.ToolPath(path);
+        string toolPath = Tools.PortablePath(path);
         switch ((sender as Button)?.Tag)
         {
             case "Git": _model.Git = toolPath; break;

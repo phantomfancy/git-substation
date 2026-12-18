@@ -59,13 +59,8 @@ internal static class JsonOutput
         json.WriteEndArray();
 
         json.WriteStartArray("unassignedSvnMappings");
-        foreach (SvnBranch mapping in repository.Mappings)
+        foreach (SvnBranch mapping in repository.UnassignedSvnMappings)
         {
-            if (repository.Branches.Any(branch => branch.Svn == mapping))
-            {
-                continue;
-            }
-
             json.WriteStartObject();
             WriteSvnMapping(json, mapping);
             json.WriteEndObject();

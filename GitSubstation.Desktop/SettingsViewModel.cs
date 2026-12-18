@@ -13,24 +13,7 @@ public sealed partial class SettingsViewModel(Tools tools) : ObservableObject
     [ObservableProperty] public partial string Format { get; set; } = tools.ScriptFormat;
     [ObservableProperty] public partial string Versions { get; private set; } = "";
 
-    private Tools ReadTools() => tools with
-    {
-        Git = string.IsNullOrWhiteSpace(Git) ? "git" : Git.Trim(),
-        Svn = string.IsNullOrWhiteSpace(Svn) ? "svn" : Svn.Trim(),
-        GitSvn = GitSvn.Trim(),
-        ScriptFormat = Format
-    };
-
-    /// <summary>随程序携带的工具记录相对路径，程序目录外的工具保持绝对路径。</summary>
-    public static string ToolPath(string file)
-    {
-        string relative = Path.GetRelativePath(AppContext.BaseDirectory, file);
-        if (Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar))
-        {
-            return file;
-        }
-        return "." + Path.DirectorySeparatorChar + relative;
-    }
+    private Tools ReadTools() => tools.WithPaths(Git, Svn, GitSvn) with { ScriptFormat = Format };
 
     [RelayCommand]
     public async Task DetectAsync()

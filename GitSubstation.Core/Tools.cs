@@ -34,6 +34,25 @@ public sealed record Tools
 
     public void Save() => File.WriteAllText(FileName, TomlSerializer.Serialize(this, SettingsContext.Default.Tools));
 
+    /// <summary>空路径使用系统命令，未指定 git-svn 时由 Git 调用 svn 子命令。</summary>
+    public Tools WithPaths(string git, string svn, string gitSvn) => this with
+    {
+        Git = string.IsNullOrWhiteSpace(git) ? "git" : git.Trim(),
+        Svn = string.IsNullOrWhiteSpace(svn) ? "svn" : svn.Trim(),
+        GitSvn = gitSvn.Trim()
+    };
+
+    /// <summary>随程序携带的工具记录相对路径，程序目录外的工具保持绝对路径。</summary>
+    public static string PortablePath(string file)
+    {
+        string relative = Path.GetRelativePath(AppContext.BaseDirectory, file);
+        if (Path.IsPathRooted(relative) || relative.StartsWith(".." + Path.DirectorySeparatorChar))
+        {
+            return file;
+        }
+        return "." + Path.DirectorySeparatorChar + relative;
+    }
+
     // Leave bare executable names on PATH. Relative paths travel with the application.
     internal static string ExecutablePath(string path) =>
         Path.GetFileName(path) == path ? path : Path.GetFullPath(path, AppContext.BaseDirectory);

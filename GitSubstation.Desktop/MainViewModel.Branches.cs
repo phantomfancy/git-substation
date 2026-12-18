@@ -42,123 +42,60 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>行内选择只改目标行，批量选择先匹配本地同名分支。</summary>
+    private BranchMappings CreateMappings()
+    {
+        // 窗口只展示第一组远端，其他远端的映射由 Core 保留。
+        return new BranchMappings(Svn, Git, Repository)
+        {
+            Entries = Rows.Select(row => row.ToInput()).ToList(),
+            EditedSvn = Repository?.SvnRemotes.FirstOrDefault(),
+            EditedGit = Repository?.GitRemotes.FirstOrDefault()
+        };
+    }
+
+    /// <summary>行内选择指定目标，批量选择由 Core 匹配已有分支。</summary>
     public void ApplyGitSelection(string[] selected, BranchRowViewModel? target = null)
     {
-        foreach (string branchName in selected)
+        BranchMappings mappings = CreateMappings();
+        BranchInput? destination = target == null ? null : mappings.Entries[Rows.IndexOf(target)];
+        mappings.AddGitBranches(selected, destination);
+        for (int i = 0; i < mappings.Entries.Count; i++)
         {
-            BranchRowViewModel? line = target;
-            if (line == null)
-            {
-                line = Rows.FirstOrDefault(row => row.LocalName.Trim() == branchName);
-            }
-
-            if (line == null)
-            {
-                line = Rows.FirstOrDefault(row => row.LocalName.Trim() == "") ?? AddBranch();
-            }
-
-            if (line.LocalName.Trim() == "")
-            {
-                line.LocalName = branchName;
-            }
-            line.GitName = branchName;
+            BranchInput input = mappings.Entries[i];
+            BranchRowViewModel row = i < Rows.Count ? Rows[i] : AddBranch();
+            row.LocalName = input.Local;
+            row.GitName = input.GitName ?? "";
         }
     }
 
-    /// <summary>按 SVN 路径回填映射，保留用户手动填写的引用。</summary>
     public void ApplySvnSelection(string[] selected, BranchRowViewModel? target = null)
     {
-        Remote svn = Svn;
-        // 先选了其他分支时，仍把用户预填的本地名称留给默认 SVN 分支。
-        BranchRowViewModel? reservedLine = null;
+        BranchMappings mappings = CreateMappings();
+        BranchInput? destination = target == null ? null : mappings.Entries[Rows.IndexOf(target)];
+        BranchInput? preferred = null;
         if (IsNew && !FromGit && Primary?.SvnPath.Trim() == "")
         {
-            reservedLine = Primary;
+            preferred = mappings.Entries[Rows.IndexOf(Primary)];
         }
-        string? defaultPath = SvnBranch.PreferredPath(selected);
-        foreach (string path in selected)
-        {
-            var (localName, trackingName) = SvnBranch.SuggestNames(svn, path);
 
-            BranchRowViewModel? line = target ?? Rows.FirstOrDefault(row => row.SvnPath.Trim() == path);
-            if (line == null && path == defaultPath)
-            {
-                line = reservedLine;
-            }
-
-            line ??= Rows.FirstOrDefault(row =>
-                row != reservedLine && row.LocalName.Trim() == localName && row.SvnPath.Trim() == "");
-
-            if (line == null)
-            {
-                localName = Branch.GetAvailableName(localName, Rows.Select(row => row.LocalName.Trim()));
-                line = Rows.FirstOrDefault(row => row.LocalName.Trim() == "") ?? AddBranch();
-            }
-
-            if (line.LocalName.Trim() == "")
-            {
-                line.LocalName = localName;
-            }
-
-            // 切换分支时，只有原先自动生成的引用随路径更新。
-            string tracking = line.TrackingRef.Trim();
-            string previousPath = line.SvnPath.Trim();
-            bool usedDefaultRef = line.Original == null && previousPath != "" &&
-                tracking == SvnBranch.SuggestNames(svn, previousPath).Tracking;
-
-            if (tracking == "" || usedDefaultRef)
-            {
-                IEnumerable<string> otherRefs = Rows.Where(other => other != line)
-                    .Select(other => other.TrackingRef.Trim());
-                line.TrackingRef = Branch.GetAvailableName(trackingName, otherRefs);
-            }
-
-            line.SvnPath = path;
-        }
+        Branch[] branches = mappings.AddSvnBranches(selected, destination, preferred);
+        DisplaySvnMappings(mappings, branches);
     }
 
-    /// <summary>把编辑中的行转换为 Core 输入，直接执行与导出共用这一份转换规则。</summary>
-    public Branch[] ReadBranches()
+    private void DisplaySvnMappings(BranchMappings mappings, Branch[] branches)
     {
-        var branches = new List<Branch>();
-
-        // 表头只编辑第一组远端，其他分支关联的远端沿用仓库原值。
-        Remote svn = Svn;
-        Remote git = Git;
-        Remote? firstSvn = Repository?.SvnRemotes.FirstOrDefault();
-        Remote? firstGit = Repository?.GitRemotes.FirstOrDefault();
-        foreach (BranchRowViewModel row in Rows)
+        // Core 保留输入顺序并在末尾追加新映射，原行和默认选中状态可以直接复用。
+        for (int i = 0; i < branches.Length; i++)
         {
-            SvnBranch? svnBranch = null;
-            string path = row.SvnPath.Trim();
-            if (path != "")
+            if (branches[i].Svn is SvnBranch svn)
             {
-                Remote? remote = row.Original?.Svn?.Remote;
-                if (remote == null || remote == firstSvn)
-                {
-                    remote = svn;
-                }
-
-                string tracking = row.TrackingRef.Trim();
-                svnBranch = SvnBranch.FromPath(remote, path, tracking == "" ? null : tracking);
+                BranchRowViewModel row = i < Rows.Count ? Rows[i] : AddBranch();
+                row.LocalName = branches[i].Local;
+                row.SetSvnMapping(svn, automatic: mappings.Entries[i].Tracking == null);
             }
-
-            GitBranch? gitBranch = null;
-            if (row.GitName.Trim() != "")
-            {
-                Remote? remote = row.Original?.Git?.Remote;
-                if (remote == null || remote == firstGit)
-                {
-                    remote = git;
-                }
-
-                gitBranch = new GitBranch(remote, row.GitName.Trim());
-            }
-
-            branches.Add(new Branch(row.LocalName.Trim(), svnBranch, gitBranch));
         }
-
-        return branches.ToArray();
     }
+
+    /// <summary>直接执行和导出都按当前输入一次性确定映射。</summary>
+    public Branch[] ReadBranches() => CreateMappings().Resolve();
 }
