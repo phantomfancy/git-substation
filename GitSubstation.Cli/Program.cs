@@ -1,4 +1,5 @@
 using System.Globalization;
+using GitSubstation.Cli;
 using GitSubstation.Core;
 
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
@@ -7,33 +8,27 @@ Environment.SetEnvironmentVariable("LC_ALL", OperatingSystem.IsMacOS() ? "en_US.
 
 const string Help = """
 gssn tools [--git-path FILE] [--svn-path FILE] [--git-svn-path FILE] [--format ps1|bat|sh]
-gssn list-svn PROJECT_URL [--show-revision]
-gssn list-git URL
-gssn show DIR
+gssn list-svn PROJECT_URL [--show-revision] [--json]
+gssn list-git URL [--json]
+gssn show DIR [--json]
 gssn new DIR [--from-git] [options] --branch LOCAL SVN_BRANCH SVN_REF GIT_BRANCH ...
 gssn edit DIR [options] --branch LOCAL SVN_BRANCH SVN_REF GIT_BRANCH ...
 gssn edit DIR --svn URL --from-history
-gssn rebuild DIR --to NEW_DIR [--only LOCAL ...] --export FILE
+gssn rebuild DIR --to NEW_DIR [--only LOCAL ...] [--default LOCAL] --export FILE [--portable]
 
 --svn URL  --svn-name NAME    SVN remote (default name: svn)
 --git URL  --git-name NAME    Git remote (default name: origin)
 --default LOCAL               Default branch (first row or current branch)
 --export FILE                 Write a .ps1, .bat or .sh script without running it
 --portable                    Look up tools on PATH in the exported script
-
-list-svn returns relative branch paths in order of creation.
---show-revision prefixes each path with its creation revision and a tab.
-Pass sibling paths such as ../team/Project to --branch with the same --svn URL.
-Repeat --branch for multiple mappings. Use . for the SVN URL itself.
-Use = for svn/LOCAL as the SVN ref or LOCAL as the Git branch.
-Use - for an unlinked branch. In edit, - removes the corresponding link.
+--json                        Write one JSON value to stdout (queries only)
 """;
 
 int argumentIndex = 1;
 
 try
 {
-    if (args.Length == 0 || args[0] is "help" or "--help" or "-h")
+    if (args.Length == 0 || args[0] is "help" or "--help" or "-h" || args is [_, "--help" or "-h"])
     {
         Console.WriteLine(Help);
         return 0;
@@ -48,29 +43,22 @@ try
             ConfigureTools(tools);
             break;
         case "list-svn":
-            ListSvnBranches(configurator, NextArgument());
-            break;
         case "list-git":
-            foreach (string name in configurator.ListGit(NextArgument()))
-            {
-                Console.WriteLine(name);
-            }
-            break;
         case "show":
-            ShowRepository(configurator.Open(NextArgument()));
+            Query(configurator, action);
             break;
         case "new":
-            ConfigureRepository(configurator, NextArgument());
+            ConfigureRepository(configurator, NextArgument("DIR"));
             break;
         case "edit":
-            string directory = NextArgument();
+            string directory = NextArgument("DIR");
             ConfigureRepository(configurator, directory, configurator.Open(directory));
             break;
         case "rebuild":
-            Rebuild(configurator, configurator.Open(NextArgument()));
+            Rebuild(configurator, configurator.Open(NextArgument("DIR")));
             break;
         default:
-            throw new ArgumentException(Help);
+            throw new ArgumentException($"Unknown command: {action}. See gssn --help.");
     }
 
     return 0;
@@ -81,11 +69,11 @@ catch (Exception ex)
     return 1;
 }
 
-string NextArgument()
+string NextArgument(string expected = "argument")
 {
     if (argumentIndex >= args.Length)
     {
-        throw new ArgumentException("Missing argument. See --help.");
+        throw new ArgumentException($"Missing {expected} for {args[0]}. See gssn {args[0]} --help.");
     }
 
     return args[argumentIndex++];
@@ -96,14 +84,15 @@ void ConfigureTools(Tools tools)
     while (argumentIndex < args.Length)
     {
         string option = NextArgument();
-        string value = NextArgument();
+        string value = NextArgument($"value for {option}");
         tools = option switch
         {
             "--git-path" => tools with { Git = value },
             "--svn-path" => tools with { Svn = value },
             "--git-svn-path" => tools with { GitSvn = value == "-" ? "" : value },
             "--format" when value is "ps1" or "bat" or "sh" => tools with { ScriptFormat = value },
-            _ => throw new ArgumentException(Help)
+            "--format" => throw new ArgumentException("Invalid format. Choose ps1, bat or sh."),
+            _ => throw new ArgumentException($"Unknown tools option: {option}. See gssn tools --help.")
         };
     }
 
@@ -116,18 +105,83 @@ void ConfigureTools(Tools tools)
     Console.WriteLine(Tools.FileName);
 }
 
-void ListSvnBranches(GitSvnConfigurator configurator, string url)
+void Query(GitSvnConfigurator configurator, string action)
 {
-    bool showRevision = args is [_, _, "--show-revision"];
-    if (args.Length != 2 && !showRevision)
+    // 只在查询命令中解析输出选项，不改变 --branch 的位置参数或导出脚本的内容。
+    string? target = null;
+    bool json = false;
+    bool showRevision = false;
+    while (argumentIndex < args.Length)
     {
-        throw new ArgumentException(Help);
+        string arg = NextArgument();
+        if (arg == "--json")
+        {
+            json = true;
+        }
+        else if (arg == "--show-revision" && action == "list-svn")
+        {
+            showRevision = true;
+        }
+        else if (arg.StartsWith("--", StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Unknown {action} option: {arg}. See gssn {action} --help.");
+        }
+        else if (target == null)
+        {
+            target = arg;
+        }
+        else
+        {
+            throw new ArgumentException($"Unexpected argument for {action}. See gssn {action} --help.");
+        }
     }
 
-    foreach (SvnBranchInfo branch in configurator.ListSvnBranches(url))
+    if (string.IsNullOrWhiteSpace(target))
     {
-        string revision = branch.Revision is long number ? $"r{number}" : "-";
-        Console.WriteLine(showRevision ? $"{revision}\t{branch.Path}" : branch.Path);
+        string required = action == "show" ? "repository directory" : "URL";
+        throw new ArgumentException($"Missing {required} for {action}. See gssn {action} --help.");
+    }
+
+    // 先完成查询再写 stdout，失败时不留下半截 JSON。
+    if (action == "list-svn")
+    {
+        SvnBranchInfo[] branches = configurator.ListSvnBranches(target);
+        if (json)
+        {
+            JsonOutput.WriteSvnBranches(branches);
+            return;
+        }
+
+        foreach (SvnBranchInfo branch in branches)
+        {
+            string revision = branch.Revision is long number ? $"r{number}" : "-";
+            Console.WriteLine(showRevision ? $"{revision}\t{branch.Path}" : branch.Path);
+        }
+    }
+    else if (action == "list-git")
+    {
+        string[] names = configurator.ListGit(target);
+        if (json)
+        {
+            JsonOutput.WriteGitBranches(names);
+            return;
+        }
+
+        foreach (string name in names)
+        {
+            Console.WriteLine(name);
+        }
+    }
+    else
+    {
+        Repository repository = configurator.Open(target);
+        if (json)
+        {
+            JsonOutput.WriteRepository(repository);
+            return;
+        }
+
+        ShowRepository(repository);
     }
 }
 
@@ -176,16 +230,16 @@ void ConfigureRepository(GitSvnConfigurator configurator, string target, Reposit
         switch (option)
         {
             case "--svn":
-                svnUrl = GitSvnConfigurator.SvnUrl(NextArgument());
+                svnUrl = GitSvnConfigurator.SvnUrl(NextArgument("--svn URL"));
                 break;
             case "--git":
-                gitUrl = NextArgument();
+                gitUrl = NextArgument("--git URL");
                 break;
             case "--svn-name":
-                svnName = NextArgument();
+                svnName = NextArgument("--svn-name NAME");
                 break;
             case "--git-name":
-                gitName = NextArgument();
+                gitName = NextArgument("--git-name NAME");
                 break;
             case "--from-git":
                 fromGit = true;
@@ -194,17 +248,17 @@ void ConfigureRepository(GitSvnConfigurator configurator, string target, Reposit
                 fromHistory = true;
                 break;
             case "--default":
-                primary = NextArgument();
+                primary = NextArgument("--default LOCAL");
                 break;
             case "--branch":
-                string localName = NextArgument();
-                string svnPath = NextArgument();
-                string svnRef = NextArgument();
-                string gitBranchName = NextArgument();
+                string localName = NextArgument("LOCAL in --branch");
+                string svnPath = NextArgument("SVN_BRANCH in --branch");
+                string svnRef = NextArgument("SVN_REF in --branch");
+                string gitBranchName = NextArgument("GIT_BRANCH in --branch");
                 branchArguments.Add((localName, svnPath, svnRef, gitBranchName));
                 break;
             case "--export":
-                exportPath = NextArgument();
+                exportPath = NextArgument("--export FILE");
                 break;
             case "--portable":
                 portable = true;
@@ -276,16 +330,16 @@ void Rebuild(GitSvnConfigurator configurator, Repository repository)
         switch (option)
         {
             case "--to":
-                destination = NextArgument();
+                destination = NextArgument("--to NEW_DIR");
                 break;
             case "--only":
-                selected.Add(NextArgument());
+                selected.Add(NextArgument("--only LOCAL"));
                 break;
             case "--default":
-                primary = NextArgument();
+                primary = NextArgument("--default LOCAL");
                 break;
             case "--export":
-                exportPath = NextArgument();
+                exportPath = NextArgument("--export FILE");
                 break;
             case "--portable":
                 portable = true;
