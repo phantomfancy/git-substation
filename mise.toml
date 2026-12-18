@@ -1,0 +1,14 @@
+[tools]
+dotnet = "10"
+
+[tasks.fmt]
+description = "C# formatter"
+run = "dotnet format whitespace GitSubstation.slnx"
+
+[tasks."fmt:check"]
+description = "C# format check"
+run = "dotnet format whitespace GitSubstation.slnx --verify-no-changes"
+
+[tasks.lint]
+description = "C# linter using Roslyn"
+run = "dotnet build GitSubstation.slnx -p:PortableApp=false -p:EnforceCodeStyleInBuild=true -p:AnalysisLevel=10.0-recommended -p:CodeAnalysisTreatWarningsAsErrors=true"
