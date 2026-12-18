@@ -1,9 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GitSubstation.Desktop" x:DataType="vm:SettingsViewModel"
-        x:Class="GitSubstation.Avalonia.SettingsWindow" Title="{x:Static vm:Strings.SettingsTitle}" Width="640" SizeToContent="Height"
-        MinWidth="500" WindowStartupLocation="CenterOwner">
-  <Grid Margin="24" ColumnDefinitions="84,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="12">
+        x:Class="GitSubstation.Avalonia.SettingsWindow" Title="{x:Static vm:Strings.SettingsTitle}"
+        Width="640" Height="300" MinWidth="460" MinHeight="280" WindowStartupLocation="CenterOwner">
+  <Grid Margin="16,12" ColumnDefinitions="84,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="8" RowSpacing="8">
     <TextBlock Text="Git" Classes="label"/>
     <TextBox Grid.Column="1" x:Name="Git" Text="{CompiledBinding Git, Mode=TwoWay}" PlaceholderText="git"/>
     <Button Grid.Column="2" Content="{x:Static vm:Strings.Browse}" Click="Browse" Tag="Git"/>
@@ -14,11 +14,14 @@
     <TextBox Grid.Row="2" Grid.Column="1" x:Name="GitSvnPath" Text="{CompiledBinding GitSvn, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.UseGitSvn}"/>
     <Button Grid.Row="2" Grid.Column="2" Content="{x:Static vm:Strings.Browse}" Click="Browse" Tag="GitSvn"/>
     <TextBlock Grid.Row="3" Text="{x:Static vm:Strings.ScriptFormat}" Classes="label"/>
-    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="Format" SelectedItem="{CompiledBinding Format, Mode=TwoWay}"/>
-    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" x:Name="Versions" Text="{CompiledBinding Versions}" TextWrapping="Wrap"/>
+    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="Format" MinWidth="100" HorizontalAlignment="Left"
+              SelectedItem="{CompiledBinding Format, Mode=TwoWay}"/>
+    <ScrollViewer Grid.Row="4" Grid.ColumnSpan="3" HorizontalScrollBarVisibility="Disabled">
+      <TextBlock x:Name="Versions" Text="{CompiledBinding Versions}" TextWrapping="Wrap"/>
+    </ScrollViewer>
     <Grid Grid.Row="5" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto">
       <Button Content="{x:Static vm:Strings.DetectTools}" Command="{CompiledBinding DetectCommand}"/>
-      <Button Grid.Column="1" Classes="primary" Content="{x:Static vm:Strings.Save}" Click="Save"/>
+      <Button Grid.Column="1" Classes="primary" MinWidth="76" Content="{x:Static vm:Strings.Save}" Click="Save"/>
     </Grid>
   </Grid>
 </Window>

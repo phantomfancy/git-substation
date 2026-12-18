@@ -1,92 +1,375 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
-  <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="RepositoryMenu" xml:space="preserve"><value>仓库</value></data>
-  <data name="BranchMenu" xml:space="preserve"><value>分支</value></data>
-  <data name="ToolsMenu" xml:space="preserve"><value>工具</value></data>
-  <data name="LanguageMenu" xml:space="preserve"><value>语言</value></data>
-  <data name="HelpMenu" xml:space="preserve"><value>帮助</value></data>
-  <data name="AboutTitle" xml:space="preserve"><value>关于 GitSubstation</value></data>
-  <data name="AboutDescription" xml:space="preserve"><value>配置 git-svn 分支映射，导出配置脚本。</value></data>
-  <data name="Ok" xml:space="preserve"><value>确定</value></data>
-  <data name="NewRepository" xml:space="preserve"><value>新建仓库</value></data>
-  <data name="New" xml:space="preserve"><value>新建</value></data>
-  <data name="OpenRepository" xml:space="preserve"><value>打开仓库…</value></data>
-  <data name="Open" xml:space="preserve"><value>打开</value></data>
-  <data name="OpenButton" xml:space="preserve"><value>打开…</value></data>
-  <data name="SelectFolder" xml:space="preserve"><value>选择本地目录…</value></data>
-  <data name="Folder" xml:space="preserve"><value>目录</value></data>
-  <data name="FindSvn" xml:space="preserve"><value>查询 SVN 分支…</value></data>
-  <data name="SvnBranches" xml:space="preserve"><value>SVN 分支</value></data>
-  <data name="SelectGit" xml:space="preserve"><value>选择 Git 分支…</value></data>
-  <data name="GitBranches" xml:space="preserve"><value>Git 分支</value></data>
-  <data name="FillHistory" xml:space="preserve"><value>从历史填入</value></data>
-  <data name="History" xml:space="preserve"><value>历史</value></data>
-  <data name="AddBranch" xml:space="preserve"><value>添加分支</value></data>
-  <data name="Add" xml:space="preserve"><value>添加分支</value></data>
-  <data name="RemoveMapping" xml:space="preserve"><value>移除分支映射…</value></data>
-  <data name="Remove" xml:space="preserve"><value>移除映射</value></data>
-  <data name="ExportMenu" xml:space="preserve"><value>导出脚本…</value></data>
-  <data name="Export" xml:space="preserve"><value>导出</value></data>
-  <data name="RunMenu" xml:space="preserve"><value>直接执行</value></data>
-  <data name="Run" xml:space="preserve"><value>执行</value></data>
-  <data name="SettingsMenu" xml:space="preserve"><value>工具配置…</value></data>
-  <data name="Settings" xml:space="preserve"><value>设置</value></data>
-  <data name="GitRemote" xml:space="preserve"><value>Git 远端</value></data>
-  <data name="Source" xml:space="preserve"><value>来源</value></data>
-  <data name="Find" xml:space="preserve"><value>查询分支</value></data>
-  <data name="Select" xml:space="preserve"><value>选择分支</value></data>
-  <data name="Local" xml:space="preserve"><value>本地</value></data>
-  <data name="Browse" xml:space="preserve"><value>浏览…</value></data>
-  <data name="BranchMappings" xml:space="preserve"><value>分支映射</value></data>
-  <data name="AddBranchButton" xml:space="preserve"><value>＋ 添加分支</value></data>
-  <data name="ExportButton" xml:space="preserve"><value>导出脚本…</value></data>
-  <data name="RunButton" xml:space="preserve"><value>直接执行</value></data>
-  <data name="Default" xml:space="preserve"><value>默认</value></data>
-  <data name="LocalBranch" xml:space="preserve"><value>本地分支</value></data>
-  <data name="SvnBranch" xml:space="preserve"><value>SVN 分支</value></data>
-  <data name="SvnRef" xml:space="preserve"><value>SVN 引用</value></data>
-  <data name="GitBranch" xml:space="preserve"><value>Git 分支</value></data>
-  <data name="HistoryHint" xml:space="preserve"><value>历史 · {0}</value></data>
-  <data name="RemoteName" xml:space="preserve"><value>远端名</value></data>
-  <data name="SvnUrl" xml:space="preserve"><value>SVN 项目地址</value></data>
-  <data name="GitUrl" xml:space="preserve"><value>Git 远端地址（可选）</value></data>
-  <data name="RepositoryPath" xml:space="preserve"><value>本地仓库完整路径</value></data>
-  <data name="ClearSvn" xml:space="preserve"><value>清空解除 SVN 关联</value></data>
-  <data name="ClearGit" xml:space="preserve"><value>清空解除 Git 上游</value></data>
-  <data name="Optional" xml:space="preserve"><value>可选</value></data>
-  <data name="RemoveRow" xml:space="preserve"><value>移除此行</value></data>
-  <data name="RowName" xml:space="preserve"><value>第 {0} 行   {1}</value></data>
-  <data name="ReadingRepository" xml:space="preserve"><value>正在读取仓库…</value></data>
-  <data name="RepositoryLoaded" xml:space="preserve"><value>已读取 {0} 个本地分支，{1} 条 SVN 映射。</value></data>
-  <data name="NoHistory" xml:space="preserve"><value>请检查 SVN 地址，未找到可填入的分支。</value></data>
-  <data name="HistoryFilled" xml:space="preserve"><value>已填入 {0} 条 SVN 映射。</value></data>
-  <data name="MissingGitUrl" xml:space="preserve"><value>请先填写 Git 地址。</value></data>
-  <data name="MissingSvnUrl" xml:space="preserve"><value>请先填写 SVN 地址。</value></data>
-  <data name="SelectGitTitle" xml:space="preserve"><value>选择 Git 分支</value></data>
-  <data name="SelectSvnTitle" xml:space="preserve"><value>选择 SVN 分支</value></data>
-  <data name="LoadingBranches" xml:space="preserve"><value>正在查询分支…</value></data>
-  <data name="NoBranches" xml:space="preserve"><value>未找到分支</value></data>
-  <data name="BranchCount" xml:space="preserve"><value>共 {0} 个分支</value></data>
-  <data name="SelectedCount" xml:space="preserve"><value>已选 {0} 个分支</value></data>
-  <data name="Exported" xml:space="preserve"><value>已导出 {0}</value></data>
-  <data name="Running" xml:space="preserve"><value>正在执行 {0}</value></data>
-  <data name="Complete" xml:space="preserve"><value>配置完成。</value></data>
-  <data name="ExportTitle" xml:space="preserve"><value>导出脚本</value></data>
-  <data name="UsePath" xml:space="preserve"><value>从 PATH 查找工具</value></data>
-  <data name="Rebuild" xml:space="preserve"><value>换机重建</value></data>
-  <data name="Destination" xml:space="preserve"><value>新仓库路径</value></data>
-  <data name="Preview" xml:space="preserve"><value>生成预览</value></data>
-  <data name="Generating" xml:space="preserve"><value>正在生成…</value></data>
-  <data name="SaveAs" xml:space="preserve"><value>保存…</value></data>
-  <data name="UseGitSvn" xml:space="preserve"><value>自动使用 git svn</value></data>
-  <data name="SettingsTitle" xml:space="preserve"><value>工具配置</value></data>
-  <data name="ScriptFormat" xml:space="preserve"><value>脚本格式</value></data>
-  <data name="DetectTools" xml:space="preserve"><value>检测工具</value></data>
-  <data name="CheckingTools" xml:space="preserve"><value>正在检测…</value></data>
-  <data name="Save" xml:space="preserve"><value>保存</value></data>
-  <data name="TrackingHint" xml:space="preserve"><value>svn/分支名</value></data>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="RepositoryMenu" xml:space="preserve">
+    <value>仓库</value>
+  </data>
+  <data name="BranchMenu" xml:space="preserve">
+    <value>分支</value>
+  </data>
+  <data name="ToolsMenu" xml:space="preserve">
+    <value>工具</value>
+  </data>
+  <data name="LanguageMenu" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="HelpMenu" xml:space="preserve">
+    <value>帮助</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>关于 GitSubstation</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>一个初始化git-svn双向同步仓库的git仓库配置器。</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="NewRepository" xml:space="preserve">
+    <value>新建仓库</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="OpenRepository" xml:space="preserve">
+    <value>打开仓库…</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="OpenButton" xml:space="preserve">
+    <value>打开…</value>
+  </data>
+  <data name="SelectFolder" xml:space="preserve">
+    <value>选择本地目录…</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>目录</value>
+  </data>
+  <data name="FindSvn" xml:space="preserve">
+    <value>查询 SVN 分支…</value>
+  </data>
+  <data name="SvnBranches" xml:space="preserve">
+    <value>SVN 分支</value>
+  </data>
+  <data name="SelectGit" xml:space="preserve">
+    <value>选择 Git 分支…</value>
+  </data>
+  <data name="GitBranches" xml:space="preserve">
+    <value>Git 分支</value>
+  </data>
+  <data name="FillHistory" xml:space="preserve">
+    <value>从历史填入</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>历史</value>
+  </data>
+  <data name="AddBranch" xml:space="preserve">
+    <value>添加分支</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>添加分支</value>
+  </data>
+  <data name="RemoveMapping" xml:space="preserve">
+    <value>移除分支映射…</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>移除映射</value>
+  </data>
+  <data name="ExportMenu" xml:space="preserve">
+    <value>导出脚本…</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="RunMenu" xml:space="preserve">
+    <value>直接执行</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>执行</value>
+  </data>
+  <data name="SettingsMenu" xml:space="preserve">
+    <value>工具配置…</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="GitRemote" xml:space="preserve">
+    <value>Git 远端</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Find" xml:space="preserve">
+    <value>查询分支</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>选择分支</value>
+  </data>
+  <data name="Local" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>浏览…</value>
+  </data>
+  <data name="BranchMappings" xml:space="preserve">
+    <value>分支映射</value>
+  </data>
+  <data name="AddBranchButton" xml:space="preserve">
+    <value>＋ 添加分支</value>
+  </data>
+  <data name="ExportButton" xml:space="preserve">
+    <value>导出脚本…</value>
+  </data>
+  <data name="RunButton" xml:space="preserve">
+    <value>直接执行</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="LocalBranch" xml:space="preserve">
+    <value>本地分支</value>
+  </data>
+  <data name="SvnBranch" xml:space="preserve">
+    <value>SVN 分支</value>
+  </data>
+  <data name="SvnRef" xml:space="preserve">
+    <value>SVN 引用</value>
+  </data>
+  <data name="GitBranch" xml:space="preserve">
+    <value>Git 分支</value>
+  </data>
+  <data name="HistoryHint" xml:space="preserve">
+    <value>历史 · {0}</value>
+  </data>
+  <data name="RemoteName" xml:space="preserve">
+    <value>远端名</value>
+  </data>
+  <data name="SvnUrl" xml:space="preserve">
+    <value>SVN 项目地址</value>
+  </data>
+  <data name="GitUrl" xml:space="preserve">
+    <value>Git 远端地址（可选）</value>
+  </data>
+  <data name="RepositoryPath" xml:space="preserve">
+    <value>本地仓库完整路径</value>
+  </data>
+  <data name="ClearSvn" xml:space="preserve">
+    <value>清空解除 SVN 关联</value>
+  </data>
+  <data name="ClearGit" xml:space="preserve">
+    <value>清空解除 Git 上游</value>
+  </data>
+  <data name="Optional" xml:space="preserve">
+    <value>可选</value>
+  </data>
+  <data name="RemoveRow" xml:space="preserve">
+    <value>移除此行</value>
+  </data>
+  <data name="RowName" xml:space="preserve">
+    <value>第 {0} 行   {1}</value>
+  </data>
+  <data name="ReadingRepository" xml:space="preserve">
+    <value>正在读取仓库…</value>
+  </data>
+  <data name="RepositoryLoaded" xml:space="preserve">
+    <value>已读取 {0} 个本地分支，{1} 条 SVN 映射。</value>
+  </data>
+  <data name="NoHistory" xml:space="preserve">
+    <value>请检查 SVN 地址，未找到可填入的分支。</value>
+  </data>
+  <data name="HistoryFilled" xml:space="preserve">
+    <value>已填入 {0} 条 SVN 映射。</value>
+  </data>
+  <data name="MissingGitUrl" xml:space="preserve">
+    <value>请先填写 Git 地址。</value>
+  </data>
+  <data name="MissingSvnUrl" xml:space="preserve">
+    <value>请先填写 SVN 地址。</value>
+  </data>
+  <data name="SelectGitTitle" xml:space="preserve">
+    <value>选择 Git 分支</value>
+  </data>
+  <data name="SelectSvnTitle" xml:space="preserve">
+    <value>选择 SVN 分支</value>
+  </data>
+  <data name="LoadingBranches" xml:space="preserve">
+    <value>正在查询分支…</value>
+  </data>
+  <data name="NoBranches" xml:space="preserve">
+    <value>未找到分支</value>
+  </data>
+  <data name="BranchCount" xml:space="preserve">
+    <value>共 {0} 个分支</value>
+  </data>
+  <data name="SelectedCount" xml:space="preserve">
+    <value>已选 {0} 个分支</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>已导出 {0}</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>正在执行 {0}</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>配置完成。</value>
+  </data>
+  <data name="ExportTitle" xml:space="preserve">
+    <value>导出脚本</value>
+  </data>
+  <data name="UsePath" xml:space="preserve">
+    <value>从 PATH 查找工具</value>
+  </data>
+  <data name="Rebuild" xml:space="preserve">
+    <value>换机重建</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>新仓库路径</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>生成预览</value>
+  </data>
+  <data name="Generating" xml:space="preserve">
+    <value>正在生成…</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>保存…</value>
+  </data>
+  <data name="UseGitSvn" xml:space="preserve">
+    <value>自动使用 git svn</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>工具配置</value>
+  </data>
+  <data name="ScriptFormat" xml:space="preserve">
+    <value>脚本格式</value>
+  </data>
+  <data name="DetectTools" xml:space="preserve">
+    <value>检测工具</value>
+  </data>
+  <data name="CheckingTools" xml:space="preserve">
+    <value>正在检测…</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="TrackingHint" xml:space="preserve">
+    <value>svn/分支名</value>
+  </data>
 </root>

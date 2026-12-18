@@ -1,5 +1,8 @@
+using System.Collections;
 using System.Collections.Specialized;
+using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using GitSubstation.Core;
@@ -15,12 +18,17 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _model;
+        RefreshLanguage();
         _model.Rows.CollectionChanged += RowsChanged;
         _model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.Status))
             {
                 ShowStatus();
+            }
+            if (e.PropertyName == nameof(MainViewModel.Title))
+            {
+                Title = _model.IsNew ? "GitSubstation" : $"GitSubstation · {_model.Title}";
             }
             if (e.PropertyName == nameof(MainViewModel.Primary))
             {
@@ -35,7 +43,34 @@ public partial class MainWindow : Window
         {
             AddRow(row);
         }
+        UpdateRemoveActions();
         ShowStatus();
+    }
+
+    private void ChangeLanguage(object? sender, RoutedEventArgs e)
+    {
+        _model.ChangeLanguage(sender == English ? "en" : "zh");
+        RefreshLanguage();
+    }
+
+    private void RefreshLanguage()
+    {
+        // 主窗口使用动态资源，切换语言时不重建控件，也不丢失正在编辑的分支。
+        var texts = Strings.ResourceManager.GetResourceSet(CultureInfo.CurrentUICulture, true, true)!;
+        foreach (DictionaryEntry text in texts)
+        {
+            Resources["Text." + text.Key] = text.Value;
+        }
+        English.IsChecked = _model.Tools.Language == "en";
+        Chinese.IsChecked = !English.IsChecked;
+
+        foreach (BranchLine line in Rows.Children)
+        {
+            if (line.DataContext is BranchRowViewModel { HistoryUrl: string url })
+            {
+                line.SvnBranch.PlaceholderText = string.Format(Strings.HistoryHint, url);
+            }
+        }
     }
 
     private void ShowStatus()
@@ -43,10 +78,10 @@ public partial class MainWindow : Window
         // git-svn 可能先输出多行警告，状态栏优先显示具体错误，提示中保留全文。
         string message = _model.Status;
         string[] lines = message.Split('\n');
-        string? error = lines.Skip(1).FirstOrDefault(line =>
+        string? error = lines.FirstOrDefault(line =>
             line.StartsWith("Error from SVN,") || line.StartsWith("svn: E") ||
             line.StartsWith("fatal:") || line.StartsWith("error:"));
-        Status.Text = error == null ? message : $"{lines[0]}\n{error}";
+        Status.Text = error ?? lines[0];
         ToolTip.SetTip(Status, message);
     }
 
@@ -65,6 +100,7 @@ public partial class MainWindow : Window
                 Rows.Children.RemoveAt(e.OldStartingIndex);
                 break;
         }
+        UpdateRemoveActions();
     }
 
     private void AddRow(BranchRowViewModel row)
@@ -82,7 +118,7 @@ public partial class MainWindow : Window
         line.PickSvn.Click += async (_, _) => await _model.PickSvnBranchesAsync(ShowPickerAsync, row);
         line.Remove.Click += (_, _) => _model.RemoveBranch(row);
         line.Local.IsReadOnly = row.Original != null;
-        line.Remove.IsVisible = row.Original == null;
+        line.Remove.IsEnabled = row.Original == null;
         if (row.HistoryUrl != null)
         {
             line.SvnBranch.PlaceholderText = string.Format(Strings.HistoryHint, row.HistoryUrl);
@@ -95,6 +131,39 @@ public partial class MainWindow : Window
     {
         _model.AddBranch();
         ((BranchLine)Rows.Children[^1]).Local.Focus();
+        BranchScroll.ScrollToEnd();
+    }
+
+    private void UpdateRemoveActions()
+    {
+        bool canRemove = _model.Rows.Any(row => row.Original == null);
+        RemoveMenu.IsEnabled = canRemove;
+        RemoveTool.IsEnabled = canRemove;
+    }
+
+    private void ChooseRowToRemove(object? sender, RoutedEventArgs e)
+    {
+        // 只列出尚未写入仓库的新行，行号与表格保持一致。
+        var menu = new ContextMenu { Placement = PlacementMode.Bottom };
+        for (int i = 0; i < _model.Rows.Count; i++)
+        {
+            BranchRowViewModel row = _model.Rows[i];
+            if (row.Original != null)
+            {
+                continue;
+            }
+
+            string name = string.IsNullOrWhiteSpace(row.LocalName) ? row.SvnPath.Trim() : row.LocalName.Trim();
+            var item = new MenuItem { Header = string.Format(Strings.RowName, i + 1, name) };
+            item.Click += (_, _) => _model.RemoveBranch(row);
+            menu.Items.Add(item);
+        }
+        menu.Open(RemoveTool);
+    }
+
+    private async void ShowAbout(object? sender, RoutedEventArgs e)
+    {
+        await new AboutWindow().ShowDialog(this);
     }
 
     private Task<string[]?> ShowPickerAsync(BranchPickerViewModel picker)

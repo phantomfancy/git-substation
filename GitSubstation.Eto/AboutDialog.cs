@@ -24,6 +24,9 @@ internal sealed class AboutDialog : Dialog
             {
                 new Label { Text = $"GitSubstation  {version}", Font = SystemFonts.Bold() },
                 new Label { Text = description, Wrap = WrapMode.None },
+                new Label { Text = $"version v{version}" },
+                new Label { Text = $"Copyright ©{DateTime.Now.Year}, phantomfancy" },
+                new Label { Text = $"Licensed in GPL v2 license" },
                 TableLayout.Horizontal(gap, null, close)
             }
         };

@@ -1,15 +1,23 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GitSubstation.Desktop" x:DataType="vm:ExportViewModel"
-        x:Class="GitSubstation.Avalonia.ExportWindow" Title="{x:Static vm:Strings.ExportTitle}" IsEnabled="{CompiledBinding !IsBusy}" Width="820" Height="620"
-        MinWidth="620" MinHeight="410" WindowStartupLocation="CenterOwner">
-  <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-    <StackPanel Spacing="10" x:Name="Existing" IsVisible="{CompiledBinding CanRebuild}">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-        <CheckBox x:Name="Rebuild" IsChecked="{CompiledBinding Rebuild, Mode=TwoWay}" Content="{x:Static vm:Strings.Rebuild}"/>
-        <TextBox Grid.Column="1" x:Name="Destination" Text="{CompiledBinding Destination, Mode=TwoWay}" PlaceholderText="{x:Static vm:Strings.Destination}" IsVisible="{CompiledBinding Rebuild}"/>
+        x:Class="GitSubstation.Avalonia.ExportWindow" Title="{x:Static vm:Strings.ExportTitle}"
+        IsEnabled="{CompiledBinding !IsBusy}" Width="780" Height="460"
+        MinWidth="540" MinHeight="350" WindowStartupLocation="CenterOwner">
+  <Grid Margin="16,12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <ComboBox x:Name="Format" SelectedItem="{CompiledBinding Format, Mode=TwoWay}" MinWidth="88"/>
+        <WrapPanel Grid.Column="1" ItemSpacing="14" VerticalAlignment="Center">
+          <CheckBox x:Name="Portable" IsChecked="{CompiledBinding Portable, Mode=TwoWay}" Content="{x:Static vm:Strings.UsePath}"/>
+          <CheckBox x:Name="Rebuild" IsVisible="{CompiledBinding CanRebuild}" IsChecked="{CompiledBinding Rebuild, Mode=TwoWay}"
+                    Content="{x:Static vm:Strings.Rebuild}"/>
+        </WrapPanel>
+        <Button Grid.Column="2" Content="{x:Static vm:Strings.Preview}" Command="{CompiledBinding GeneratePreviewCommand}"/>
       </Grid>
-      <ScrollViewer MaxHeight="100" IsVisible="{CompiledBinding Rebuild}">
+      <TextBox x:Name="Destination" Text="{CompiledBinding Destination, Mode=TwoWay}"
+               PlaceholderText="{x:Static vm:Strings.Destination}" IsVisible="{CompiledBinding Rebuild}"/>
+      <ScrollViewer MaxHeight="90" IsVisible="{CompiledBinding Rebuild}">
         <ItemsControl ItemsSource="{CompiledBinding Choices}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -22,17 +30,14 @@
         </ItemsControl>
       </ScrollViewer>
     </StackPanel>
-    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-      <ComboBox x:Name="Format" SelectedItem="{CompiledBinding Format, Mode=TwoWay}" MinWidth="100"/>
-      <CheckBox Grid.Column="1" x:Name="Portable" IsChecked="{CompiledBinding Portable, Mode=TwoWay}" Content="{x:Static vm:Strings.UsePath}"/>
-      <Button Grid.Column="2" Content="{x:Static vm:Strings.Preview}" Command="{CompiledBinding GeneratePreviewCommand}"/>
-    </Grid>
-    <TextBox Grid.Row="2" x:Name="Script" Text="{CompiledBinding Script, Mode=OneWay}" FontFamily="Cascadia Mono,Consolas,monospace" FontSize="13"
+    <TextBox Grid.Row="1" x:Name="Script" Text="{CompiledBinding Script, Mode=OneWay}"
+             FontFamily="Cascadia Mono,Consolas,monospace" FontSize="13" VerticalContentAlignment="Top"
              AcceptsReturn="True" IsReadOnly="True" TextWrapping="NoWrap"
              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <TextBlock x:Name="Status" Text="{CompiledBinding Status}" Classes="label" TextWrapping="Wrap" MaxLines="4"/>
-      <Button Grid.Column="1" x:Name="SaveButton" IsEnabled="{CompiledBinding CanSave}" Content="{x:Static vm:Strings.SaveAs}" Classes="primary" Click="Save"/>
+      <Button Grid.Column="1" x:Name="SaveButton" IsEnabled="{CompiledBinding CanSave}" MinWidth="76"
+              Content="{x:Static vm:Strings.SaveAs}" Classes="primary" Click="Save"/>
     </Grid>
   </Grid>
 </Window>

@@ -2,37 +2,38 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GitSubstation.Avalonia.App" RequestedThemeVariant="Light">
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme DensityStyle="Compact"/>
+    <!-- 对话框与主窗口使用相同的控件密度，尺寸按设备无关像素计算。 -->
     <Style Selector="Window">
-      <Setter Property="Background" Value="#F6F8FA"/>
-      <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Foreground" Value="#202E3D"/>
+      <Setter Property="Background" Value="#F0F0F0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#171717"/>
     </Style>
     <Style Selector="Button">
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="CornerRadius" Value="2"/>
+      <Setter Property="Padding" Value="10,3"/>
+      <Setter Property="MinHeight" Value="26"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#12695C"/>
-      <Setter Property="Foreground" Value="White"/>
-    </Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#10574D"/>
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="BorderBrush" Value="#3577B6"/>
     </Style>
     <Style Selector="Button.small">
-      <Setter Property="Padding" Value="8,5"/>
-      <Setter Property="MinWidth" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="MinWidth" Value="0"/>
     </Style>
     <Style Selector="TextBox">
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="CornerRadius" Value="1"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="Padding" Value="5,2"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#BABFC6"/>
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Foreground" Value="#536579"/>
-      <Setter Property="FontWeight" Value="Medium"/>
     </Style>
   </Application.Styles>
 </Application>

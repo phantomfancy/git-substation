@@ -1,92 +1,375 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
-  <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="RepositoryMenu" xml:space="preserve"><value>Repository</value></data>
-  <data name="BranchMenu" xml:space="preserve"><value>Branch</value></data>
-  <data name="ToolsMenu" xml:space="preserve"><value>Tools</value></data>
-  <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
-  <data name="HelpMenu" xml:space="preserve"><value>Help</value></data>
-  <data name="AboutTitle" xml:space="preserve"><value>About GitSubstation</value></data>
-  <data name="AboutDescription" xml:space="preserve"><value>Configure git-svn branch mappings and export setup scripts.</value></data>
-  <data name="Ok" xml:space="preserve"><value>OK</value></data>
-  <data name="NewRepository" xml:space="preserve"><value>New Repository</value></data>
-  <data name="New" xml:space="preserve"><value>New</value></data>
-  <data name="OpenRepository" xml:space="preserve"><value>Open Repository…</value></data>
-  <data name="Open" xml:space="preserve"><value>Open</value></data>
-  <data name="OpenButton" xml:space="preserve"><value>Open…</value></data>
-  <data name="SelectFolder" xml:space="preserve"><value>Select Local Folder…</value></data>
-  <data name="Folder" xml:space="preserve"><value>Folder</value></data>
-  <data name="FindSvn" xml:space="preserve"><value>Find SVN Branches…</value></data>
-  <data name="SvnBranches" xml:space="preserve"><value>SVN</value></data>
-  <data name="SelectGit" xml:space="preserve"><value>Select Git Branches…</value></data>
-  <data name="GitBranches" xml:space="preserve"><value>Git</value></data>
-  <data name="FillHistory" xml:space="preserve"><value>Fill from History</value></data>
-  <data name="History" xml:space="preserve"><value>History</value></data>
-  <data name="AddBranch" xml:space="preserve"><value>Add Branch</value></data>
-  <data name="Add" xml:space="preserve"><value>Add</value></data>
-  <data name="RemoveMapping" xml:space="preserve"><value>Remove Mapping…</value></data>
-  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
-  <data name="ExportMenu" xml:space="preserve"><value>Export Script…</value></data>
-  <data name="Export" xml:space="preserve"><value>Export</value></data>
-  <data name="RunMenu" xml:space="preserve"><value>Run Now</value></data>
-  <data name="Run" xml:space="preserve"><value>Run</value></data>
-  <data name="SettingsMenu" xml:space="preserve"><value>Tool Settings…</value></data>
-  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
-  <data name="GitRemote" xml:space="preserve"><value>Git remote</value></data>
-  <data name="Source" xml:space="preserve"><value>Source</value></data>
-  <data name="Find" xml:space="preserve"><value>Find…</value></data>
-  <data name="Select" xml:space="preserve"><value>Select…</value></data>
-  <data name="Local" xml:space="preserve"><value>Local</value></data>
-  <data name="Browse" xml:space="preserve"><value>Browse…</value></data>
-  <data name="BranchMappings" xml:space="preserve"><value>Branch mappings</value></data>
-  <data name="AddBranchButton" xml:space="preserve"><value>+ Add branch</value></data>
-  <data name="ExportButton" xml:space="preserve"><value>Export script…</value></data>
-  <data name="RunButton" xml:space="preserve"><value>Run now</value></data>
-  <data name="Default" xml:space="preserve"><value>Default</value></data>
-  <data name="LocalBranch" xml:space="preserve"><value>Local branch</value></data>
-  <data name="SvnBranch" xml:space="preserve"><value>SVN branch</value></data>
-  <data name="SvnRef" xml:space="preserve"><value>SVN ref</value></data>
-  <data name="GitBranch" xml:space="preserve"><value>Git branch</value></data>
-  <data name="HistoryHint" xml:space="preserve"><value>History · {0}</value></data>
-  <data name="RemoteName" xml:space="preserve"><value>Remote name</value></data>
-  <data name="SvnUrl" xml:space="preserve"><value>SVN project URL</value></data>
-  <data name="GitUrl" xml:space="preserve"><value>Git remote URL (optional)</value></data>
-  <data name="RepositoryPath" xml:space="preserve"><value>Local repository path</value></data>
-  <data name="ClearSvn" xml:space="preserve"><value>Clear to unlink SVN</value></data>
-  <data name="ClearGit" xml:space="preserve"><value>Clear to unset Git upstream</value></data>
-  <data name="Optional" xml:space="preserve"><value>Optional</value></data>
-  <data name="RemoveRow" xml:space="preserve"><value>Remove this row</value></data>
-  <data name="RowName" xml:space="preserve"><value>Row {0}   {1}</value></data>
-  <data name="ReadingRepository" xml:space="preserve"><value>Reading repository…</value></data>
-  <data name="RepositoryLoaded" xml:space="preserve"><value>Local branches: {0}. SVN mappings: {1}.</value></data>
-  <data name="NoHistory" xml:space="preserve"><value>No matching branches. Check the SVN URL.</value></data>
-  <data name="HistoryFilled" xml:space="preserve"><value>SVN mappings filled: {0}.</value></data>
-  <data name="MissingGitUrl" xml:space="preserve"><value>Enter the Git URL first.</value></data>
-  <data name="MissingSvnUrl" xml:space="preserve"><value>Enter the SVN URL first.</value></data>
-  <data name="SelectGitTitle" xml:space="preserve"><value>Select Git Branches</value></data>
-  <data name="SelectSvnTitle" xml:space="preserve"><value>Select SVN Branches</value></data>
-  <data name="LoadingBranches" xml:space="preserve"><value>Loading branches…</value></data>
-  <data name="NoBranches" xml:space="preserve"><value>No branches found</value></data>
-  <data name="BranchCount" xml:space="preserve"><value>Branches: {0}</value></data>
-  <data name="SelectedCount" xml:space="preserve"><value>Selected: {0}</value></data>
-  <data name="Exported" xml:space="preserve"><value>Exported {0}</value></data>
-  <data name="Running" xml:space="preserve"><value>Running {0}</value></data>
-  <data name="Complete" xml:space="preserve"><value>Configuration complete.</value></data>
-  <data name="ExportTitle" xml:space="preserve"><value>Export Script</value></data>
-  <data name="UsePath" xml:space="preserve"><value>Use PATH</value></data>
-  <data name="Rebuild" xml:space="preserve"><value>Rebuild on another PC</value></data>
-  <data name="Destination" xml:space="preserve"><value>New repository path</value></data>
-  <data name="Preview" xml:space="preserve"><value>Preview</value></data>
-  <data name="Generating" xml:space="preserve"><value>Generating…</value></data>
-  <data name="SaveAs" xml:space="preserve"><value>Save…</value></data>
-  <data name="UseGitSvn" xml:space="preserve"><value>Use git svn</value></data>
-  <data name="SettingsTitle" xml:space="preserve"><value>Tool Settings</value></data>
-  <data name="ScriptFormat" xml:space="preserve"><value>Script format</value></data>
-  <data name="DetectTools" xml:space="preserve"><value>Check Tools</value></data>
-  <data name="CheckingTools" xml:space="preserve"><value>Checking tools…</value></data>
-  <data name="Save" xml:space="preserve"><value>Save</value></data>
-  <data name="TrackingHint" xml:space="preserve"><value>svn/branch</value></data>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="RepositoryMenu" xml:space="preserve">
+    <value>Repository</value>
+  </data>
+  <data name="BranchMenu" xml:space="preserve">
+    <value>Branch</value>
+  </data>
+  <data name="ToolsMenu" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="LanguageMenu" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="HelpMenu" xml:space="preserve">
+    <value>Help</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>About GitSubstation</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>A git repository configurator for initializing a bidirectional git-svn sync repository.</value>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="NewRepository" xml:space="preserve">
+    <value>New Repository</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="OpenRepository" xml:space="preserve">
+    <value>Open Repository…</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="OpenButton" xml:space="preserve">
+    <value>Open…</value>
+  </data>
+  <data name="SelectFolder" xml:space="preserve">
+    <value>Select Local Folder…</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="FindSvn" xml:space="preserve">
+    <value>Find SVN Branches…</value>
+  </data>
+  <data name="SvnBranches" xml:space="preserve">
+    <value>SVN</value>
+  </data>
+  <data name="SelectGit" xml:space="preserve">
+    <value>Select Git Branches…</value>
+  </data>
+  <data name="GitBranches" xml:space="preserve">
+    <value>Git</value>
+  </data>
+  <data name="FillHistory" xml:space="preserve">
+    <value>Fill from History</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="AddBranch" xml:space="preserve">
+    <value>Add Branch</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="RemoveMapping" xml:space="preserve">
+    <value>Remove Mapping…</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="ExportMenu" xml:space="preserve">
+    <value>Export Script…</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="RunMenu" xml:space="preserve">
+    <value>Run Now</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="SettingsMenu" xml:space="preserve">
+    <value>Tool Settings…</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="GitRemote" xml:space="preserve">
+    <value>Git remote</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Find" xml:space="preserve">
+    <value>Find…</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Select…</value>
+  </data>
+  <data name="Local" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="BranchMappings" xml:space="preserve">
+    <value>Branch mappings</value>
+  </data>
+  <data name="AddBranchButton" xml:space="preserve">
+    <value>+ Add branch</value>
+  </data>
+  <data name="ExportButton" xml:space="preserve">
+    <value>Export script…</value>
+  </data>
+  <data name="RunButton" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="LocalBranch" xml:space="preserve">
+    <value>Local branch</value>
+  </data>
+  <data name="SvnBranch" xml:space="preserve">
+    <value>SVN branch</value>
+  </data>
+  <data name="SvnRef" xml:space="preserve">
+    <value>SVN ref</value>
+  </data>
+  <data name="GitBranch" xml:space="preserve">
+    <value>Git branch</value>
+  </data>
+  <data name="HistoryHint" xml:space="preserve">
+    <value>History · {0}</value>
+  </data>
+  <data name="RemoteName" xml:space="preserve">
+    <value>Remote name</value>
+  </data>
+  <data name="SvnUrl" xml:space="preserve">
+    <value>SVN project URL</value>
+  </data>
+  <data name="GitUrl" xml:space="preserve">
+    <value>Git remote URL (optional)</value>
+  </data>
+  <data name="RepositoryPath" xml:space="preserve">
+    <value>Local repository path</value>
+  </data>
+  <data name="ClearSvn" xml:space="preserve">
+    <value>Clear to unlink SVN</value>
+  </data>
+  <data name="ClearGit" xml:space="preserve">
+    <value>Clear to unset Git upstream</value>
+  </data>
+  <data name="Optional" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="RemoveRow" xml:space="preserve">
+    <value>Remove this row</value>
+  </data>
+  <data name="RowName" xml:space="preserve">
+    <value>Row {0}   {1}</value>
+  </data>
+  <data name="ReadingRepository" xml:space="preserve">
+    <value>Reading repository…</value>
+  </data>
+  <data name="RepositoryLoaded" xml:space="preserve">
+    <value>Local branches: {0}. SVN mappings: {1}.</value>
+  </data>
+  <data name="NoHistory" xml:space="preserve">
+    <value>No matching branches. Check the SVN URL.</value>
+  </data>
+  <data name="HistoryFilled" xml:space="preserve">
+    <value>SVN mappings filled: {0}.</value>
+  </data>
+  <data name="MissingGitUrl" xml:space="preserve">
+    <value>Enter the Git URL first.</value>
+  </data>
+  <data name="MissingSvnUrl" xml:space="preserve">
+    <value>Enter the SVN URL first.</value>
+  </data>
+  <data name="SelectGitTitle" xml:space="preserve">
+    <value>Select Git Branches</value>
+  </data>
+  <data name="SelectSvnTitle" xml:space="preserve">
+    <value>Select SVN Branches</value>
+  </data>
+  <data name="LoadingBranches" xml:space="preserve">
+    <value>Loading branches…</value>
+  </data>
+  <data name="NoBranches" xml:space="preserve">
+    <value>No branches found</value>
+  </data>
+  <data name="BranchCount" xml:space="preserve">
+    <value>Branches: {0}</value>
+  </data>
+  <data name="SelectedCount" xml:space="preserve">
+    <value>Selected: {0}</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>Exported {0}</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Running {0}</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>Configuration complete.</value>
+  </data>
+  <data name="ExportTitle" xml:space="preserve">
+    <value>Export Script</value>
+  </data>
+  <data name="UsePath" xml:space="preserve">
+    <value>Use PATH</value>
+  </data>
+  <data name="Rebuild" xml:space="preserve">
+    <value>Rebuild on another PC</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>New repository path</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Generating" xml:space="preserve">
+    <value>Generating…</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>Save…</value>
+  </data>
+  <data name="UseGitSvn" xml:space="preserve">
+    <value>Use git svn</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Tool Settings</value>
+  </data>
+  <data name="ScriptFormat" xml:space="preserve">
+    <value>Script format</value>
+  </data>
+  <data name="DetectTools" xml:space="preserve">
+    <value>Check Tools</value>
+  </data>
+  <data name="CheckingTools" xml:space="preserve">
+    <value>Checking tools…</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="TrackingHint" xml:space="preserve">
+    <value>svn/branch</value>
+  </data>
 </root>

@@ -5,7 +5,7 @@ using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
-public partial class ExportWindow : Window
+internal partial class ExportWindow : Window
 {
     private readonly ExportViewModel _model;
 

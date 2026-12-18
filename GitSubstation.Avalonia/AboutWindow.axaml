@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GitSubstation.Desktop"
+        x:Class="GitSubstation.Avalonia.AboutWindow" Title="{x:Static vm:Strings.AboutTitle}"
+        WindowStartupLocation="CenterOwner" CanResize="False" SizeToContent="WidthAndHeight">
+  <StackPanel Margin="16" Spacing="8" MaxWidth="480">
+    <TextBlock Text="GitSubstation" FontWeight="Bold"/>
+    <TextBlock Text="{x:Static vm:Strings.AboutDescription}" TextWrapping="Wrap"/>
+    <TextBlock x:Name="VersionText"/>
+    <TextBlock x:Name="CopyrightText"/>
+    <TextBlock Text="GNU General Public License v2"/>
+    <Button HorizontalAlignment="Right" MinWidth="76" IsDefault="True" IsCancel="True"
+            Content="{x:Static vm:Strings.Ok}" Click="CloseDialog"/>
+  </StackPanel>
+</Window>

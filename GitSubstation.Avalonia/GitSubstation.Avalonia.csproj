@@ -3,7 +3,10 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Avalonia embeds the toolbar icons shared with Eto in its own resource bundle -->
+    <AvaloniaResource Include="../GitSubstation.Eto/Icons/*.png" Link="Icons/%(Filename)%(Extension)" />
     <ProjectReference Include="../GitSubstation.Desktop/GitSubstation.Desktop.csproj" />
+    <InternalsVisibleTo Include="GitSubstation.Tests" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="StaticLink.Avalonia" Version="3.119.4.1" PrivateAssets="all" />

@@ -5,7 +5,7 @@ using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
-public partial class SettingsWindow : Window
+internal partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _model;
 

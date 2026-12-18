@@ -6,7 +6,7 @@ using GitSubstation.Desktop;
 
 namespace GitSubstation.Avalonia;
 
-public partial class BranchPicker : Window
+internal partial class BranchPicker : Window
 {
     private readonly BranchPickerViewModel _model;
 
