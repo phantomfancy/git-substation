@@ -52,6 +52,29 @@ public sealed partial class OrbitTests
     }
 
     [Fact]
+    public async Task CliAndDesktopAssignTheSameSvnRefs()
+    {
+        string url = CreateProject("A/trunk", "B/trunk");
+        string script = Cli("new", "work", "--svn", url,
+            "--branch", "main", "A/trunk", "=", "-",
+            "--branch", "main-2", "B/trunk", "=", "-",
+            "--portable", "--export", "setup.sh");
+
+        // 两个 SVN 分支都叫 trunk，本地名与跟踪引用分别避重。
+        var model = new MainViewModel { SvnUrl = url, Location = "work" };
+        model.ApplySvnSelection(["A/trunk", "B/trunk"]);
+        ExportViewModel export = model.CreateExport();
+        export.Format = "sh";
+        export.Portable = true;
+        await export.GeneratePreviewAsync();
+
+        Assert.True(export.CanSave, export.Status);
+        Assert.Contains("A/trunk:refs/remotes/svn/trunk", script);
+        Assert.Contains("B/trunk:refs/remotes/svn/trunk-2", script);
+        Assert.Equal(script, export.Script.TrimEnd('\n'));
+    }
+
+    [Fact]
     public void AddMappingWithoutMovingExistingBranches()
     {
         string url = CreateProject("trunk", "branches/pilot", "branches/edge");
@@ -254,7 +277,7 @@ public sealed partial class OrbitTests
         File.Copy(s_cliPath, cli);
         Run(cli, "tools", "--git-svn-path", bridge);
         Run(cli, "new", "direct", "--svn", url, "--branch", "main", "trunk", "=", "-");
-        var svn = new SvnBranch(new Remote("svn", url), "trunk", "svn/main");
+        var svn = new SvnBranch(new Remote("svn", url), "trunk", "svn/trunk");
         var tools = new Tools { GitSvn = bridge };
 
         void Check(string format, string interpreter, params string[] args)
@@ -365,7 +388,7 @@ public sealed partial class OrbitTests
         Cli("new", "related", "--svn", project,
             "--branch", "main", ".", "=", "-",
             "--branch", "team", "../team/Orbit", "=", "-");
-        Assert.Equal("Orbit:refs/remotes/svn/main\nteam/Orbit:refs/remotes/svn/team",
+        Assert.Equal("Orbit:refs/remotes/svn/Orbit\nteam/Orbit:refs/remotes/svn/team",
             Git("related", "config", "--get-all", "svn-remote.svn.fetch"));
         Assert.Equal("branch/Orbit", Git("related", "show", "team:source.txt"));
 
