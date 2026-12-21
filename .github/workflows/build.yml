@@ -1,0 +1,139 @@
+name: Build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # build and test on linux(ubuntu)
+  ci:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    # .NET 10 sets the host RID after Directory.Build.props evaluates CrossOS
+    env:
+      NETCoreSdkRuntimeIdentifier: linux-x64
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+
+      - &linux-dependencies
+        name: Install NativeAOT and Avalonia dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld zlib1g-dev libfontconfig1-dev \
+            libx11-dev libxext-dev libxcb1-dev libwayland-dev libffi-dev
+
+      - name: Install Git-SVN and Subversion
+        run: |
+          # The runner ships a newer Git from a PPA that is removed after image creation
+          git_version=$(LC_ALL=C apt-cache policy git-svn | awk '/Candidate:/ {print $2}')
+          sudo apt-get install -y --allow-downgrades \
+            "git=$git_version" "git-man=$git_version" git-svn subversion
+
+      - name: Build
+        run: dotnet build GitSubstation.slnx -c Release
+
+      - name: Test
+        run: dotnet test GitSubstation.Tests/GitSubstation.Tests.csproj -c Release --no-build
+
+  # pack and release for multi platforms and archs
+  package:
+    name: Package ${{ matrix.rid }}
+    needs: ci
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-2025
+          - rid: win-arm64
+            runner: windows-11-arm
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+          - rid: osx-x64
+            runner: macos-15-intel
+          - rid: osx-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    # Each runner builds for its own OS and architecture
+    env:
+      NETCoreSdkRuntimeIdentifier: ${{ matrix.rid }}
+    steps:
+      - *checkout
+      - *dotnet
+      - *linux-dependencies
+
+      # publish list start
+      - name: Publish CLI
+        run: dotnet publish GitSubstation.Cli -c Release -r ${{ matrix.rid }}
+
+      - name: Publish Avalonia
+        run: dotnet publish GitSubstation.Avalonia -c Release -r ${{ matrix.rid }}
+
+      - name: Publish Eto
+        run: dotnet publish GitSubstation.Eto -c Release -r ${{ matrix.rid }}
+      # publish list end
+      
+      - name: Create ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = 'bin/Release/${{ matrix.rid }}'
+          $files = "$dir/gssn.exe", "$dir/GitSubstation.Avalonia.exe", "$dir/GitSubstation.Eto.exe"
+          Compress-Archive -LiteralPath $files -DestinationPath 'git-substation-${{ matrix.rid }}.zip'
+
+      - name: Create tarball
+        if: runner.os != 'Windows'
+        run: |
+          tar -czf git-substation-${{ matrix.rid }}.tar.gz \
+            -C bin/Release/${{ matrix.rid }} gssn GitSubstation.Avalonia GitSubstation.Eto
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: git-substation-${{ matrix.rid }}.*
+          archive: false
+          if-no-files-found: error
+
+  release:
+    name: Create draft release
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: git-substation-*
+          path: packages
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --generate-notes
